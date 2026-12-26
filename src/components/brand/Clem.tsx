@@ -76,13 +76,13 @@ const Clem: React.FC<ClemProps> = ({ mood = 'open', className, watch = false, lo
     >
       <g className="clem-body">
         {/* feet */}
-        <ellipse cx="88" cy="196" rx="19" ry="10" fill="#E0637F" />
-        <ellipse cx="152" cy="196" rx="19" ry="10" fill="#E0637F" />
+        <ellipse cx="88" cy="196" rx="19" ry="10" fill="#7F64DC" />
+        <ellipse cx="152" cy="196" rx="19" ry="10" fill="#7F64DC" />
 
         {/* inside of the shell */}
         <g className="clem-dark">
-          <path d="M34 132C30 84 66 52 120 52s90 32 86 80c-20 22-152 22-172 0Z" fill="#1B1547" />
-          <path d="M52 132c10-22 34-26 68-26s58 4 68 26c-20 18-116 18-136 0Z" fill="#3A2468" />
+          <path d="M34 132C30 84 66 52 120 52s90 32 86 80c-20 22-152 22-172 0Z" fill="#1C1240" />
+          <path d="M52 132c10-22 34-26 68-26s58 4 68 26c-20 18-116 18-136 0Z" fill="#3C2776" />
         </g>
 
         {/* face */}
@@ -100,41 +100,41 @@ const Clem: React.FC<ClemProps> = ({ mood = 'open', className, watch = false, lo
               <ellipse cx="90" cy="106" rx="18" ry="21" fill="#FFF" />
               <ellipse cx="150" cy="106" rx="18" ry="21" fill="#FFF" />
               <g className="clem-pupil">
-                <circle cx="90" cy="107" r="10" fill="#10183A" />
-                <circle cx="150" cy="107" r="10" fill="#10183A" />
+                <circle cx="90" cy="107" r="10" fill="#140C30" />
+                <circle cx="150" cy="107" r="10" fill="#140C30" />
                 <circle cx="94" cy="103" r="3.5" fill="#FFF" />
                 <circle cx="154" cy="103" r="3.5" fill="#FFF" />
               </g>
             </g>
           )}
           {mood === 'worried' ? (
-            <path d="M112 124q8-7 16 0" fill="none" stroke="#FF9DB0" strokeWidth="4.5" strokeLinecap="round" />
+            <path d="M112 124q8-7 16 0" fill="none" stroke="#B9A2FF" strokeWidth="4.5" strokeLinecap="round" />
           ) : (
-            <path d="M111 118q9 9 18 0" fill="none" stroke="#FF9DB0" strokeWidth="4.5" strokeLinecap="round" />
+            <path d="M111 118q9 9 18 0" fill="none" stroke="#B9A2FF" strokeWidth="4.5" strokeLinecap="round" />
           )}
         </g>
 
         {/* lower shell */}
         <path
           d="M28 126q15.3 15 30.7 0q15.3 15 30.6 0q15.4 15 30.7 0q15.3 15 30.7 0q15.3 15 30.6 0q15.4 15 30.7 0C212 172 172 198 120 198S28 172 28 126Z"
-          fill="#F0839B"
+          fill="#A188F5"
         />
-        <g fill="none" stroke="#DB607D" strokeWidth="4" strokeLinecap="round" opacity=".7">
+        <g fill="none" stroke="#7A5FD6" strokeWidth="4" strokeLinecap="round" opacity=".7">
           <path d="M60 144q8 24 28 38M91 146q5 24 14 40M120 146v42M149 146q-5 24-14 40M180 144q-8 24-28 38" />
         </g>
-        <ellipse cx="54" cy="146" rx="9" ry="5" fill="#FFC4CF" opacity=".8" transform="rotate(24 54 146)" />
+        <ellipse cx="54" cy="146" rx="9" ry="5" fill="#DDD0FF" opacity=".8" transform="rotate(24 54 146)" />
 
         {/* upper shell */}
         <g className="clem-top">
           <path
             d="M24 124C22 66 66 26 120 26s98 40 96 98q-16 17-32 0q-16 17-32 0q-16 17-32 0q-16 17-32 0q-16 17-32 0q-16 17-32 0Z"
-            fill="#FF9DB0"
+            fill="#B9A2FF"
           />
-          <g fill="none" stroke="#EE7892" strokeWidth="4" strokeLinecap="round">
+          <g fill="none" stroke="#9379EC" strokeWidth="4" strokeLinecap="round">
             <path d="M58 116C62 84 84 56 106 42M89 118C92 88 102 60 113 44M120 118V46M151 118C148 88 138 60 127 44M182 116C178 84 156 56 134 42" />
           </g>
-          <path d="M42 96C48 72 62 56 78 46" fill="none" stroke="#FFD9E0" strokeWidth="8" strokeLinecap="round" />
-          <ellipse cx="120" cy="30" rx="17" ry="9" fill="#EE7892" />
+          <path d="M42 96C48 72 62 56 78 46" fill="none" stroke="#E8E0FF" strokeWidth="8" strokeLinecap="round" />
+          <ellipse cx="120" cy="30" rx="17" ry="9" fill="#9379EC" />
         </g>
 
         {asleep && (

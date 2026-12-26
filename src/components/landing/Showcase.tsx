@@ -30,7 +30,7 @@ const Showcase: React.FC = () => {
   };
 
   return (
-    <section id="app" className="bg-[#DCE8FC] pb-24 pt-20 dark:bg-[#111843] lg:pb-32 lg:pt-28">
+    <section id="app" className="bg-water-1 pb-24 pt-20  lg:pb-32 lg:pt-28">
       <div className="wrap">
         <Reveal className="mb-10 max-w-2xl">
           <h2 className="h-section">A quiet place for loud secrets.</h2>

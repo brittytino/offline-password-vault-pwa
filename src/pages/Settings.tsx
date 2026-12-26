@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Download, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { RefreshCw, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCrypto } from '../contexts/CryptoContext';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { exportVaultData, importVaultData, clearAllData, getAuditLogs } from '../utils/storage';
+import { clearAllData, getAuditLogs } from '../utils/storage';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { Callout, Loader, PageHeader, PanelTitle } from '../components/ui/kit';
 
@@ -18,8 +19,6 @@ const Settings: React.FC = () => {
   const { logout } = useAuth();
   const { chaffRatio, setChaffRatio } = useCrypto();
   const [showResetModal, setShowResetModal] = useState(false);
-  const [exportSuccess, setExportSuccess] = useState(false);
-  const [importSuccess, setImportSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
@@ -37,63 +36,6 @@ const Settings: React.FC = () => {
       console.error('Failed to load audit logs:', error);
     } finally {
       setIsLoadingLogs(false);
-    }
-  };
-
-  const handleExport = async () => {
-    try {
-      setError(null);
-      const exportData = await exportVaultData();
-      
-      // Create a download link
-      const blob = new Blob([exportData], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `secure-vault-backup-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      
-      // Clean up
-      setTimeout(() => {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 0);
-      
-      setExportSuccess(true);
-      setTimeout(() => setExportSuccess(false), 3000);
-    } catch (error) {
-      console.error('Export failed:', error);
-      setError('Failed to export data');
-    }
-  };
-
-  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setError(null);
-      const reader = new FileReader();
-      
-      reader.onload = async (e) => {
-        try {
-          const content = e.target?.result as string;
-          await importVaultData(content);
-          setImportSuccess(true);
-          setTimeout(() => setImportSuccess(false), 3000);
-          // Reload audit logs after import
-          loadAuditLogs();
-        } catch (error) {
-          console.error('Import failed:', error);
-          setError('Failed to import data. The file may be corrupted.');
-        }
-      };
-      
-      reader.readAsText(file);
-    } catch (error) {
-      console.error('Import failed:', error);
-      setError('Failed to read the import file');
     }
   };
 
@@ -131,8 +73,6 @@ const Settings: React.FC = () => {
 
       <div aria-live="polite" className="space-y-3 [&:not(:empty)]:mb-6">
         {error && <Callout tone="error">{error}</Callout>}
-        {exportSuccess && <Callout tone="success">Vault data exported.</Callout>}
-        {importSuccess && <Callout tone="success">Vault data imported.</Callout>}
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -146,14 +86,8 @@ const Settings: React.FC = () => {
 
           <section className="panel p-6">
             <PanelTitle>Your data</PanelTitle>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-quiet" onClick={handleExport}><Download className="h-5 w-5" aria-hidden="true" /> Export</button>
-              <label className="btn-quiet cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
-                <Upload className="h-5 w-5" aria-hidden="true" /> Import
-                <input type="file" accept=".json" className="sr-only" onChange={handleImport} />
-              </label>
-            </div>
-            <p className="hint mt-3">Only import files exported from this vault.</p>
+            <p className="mb-4 text-base-content/75">Export and import now live together on one page, protected by a backup password.</p>
+            <Link to="/data-backup" className="btn-quiet">Open backup &amp; restore</Link>
           </section>
 
           <section className="rounded-box border border-error/40 p-6">

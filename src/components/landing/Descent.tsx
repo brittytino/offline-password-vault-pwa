@@ -7,7 +7,7 @@ import { Reveal } from './motion';
 const STEPS: { title: string; text: string; mood: ClemMood }[] = [
   {
     title: 'You choose one password',
-    text: 'Your browser stretches it through 100,000 rounds of PBKDF2 and turns it into a 256-bit key. The password itself is never sent anywhere.',
+    text: 'Your browser stretches it through 600,000 rounds of PBKDF2 to lock your vault’s own random key. Neither one is stored in readable form.',
     mood: 'open',
   },
   {
@@ -53,7 +53,7 @@ const Prop: React.FC<{ step: number }> = ({ step }) => (
       {step === 0 && (
         <>
           {Array.from({ length: 9 }, (_, i) => (
-            <m.span key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.1 + i * 0.05, type: 'spring', stiffness: 500, damping: 18 }} className="h-3.5 w-3.5 rounded-full bg-gradient-to-br from-white to-[#B9C6FF]" />
+            <m.span key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.1 + i * 0.05, type: 'spring', stiffness: 500, damping: 18 }} className="h-3.5 w-3.5 rounded-full bg-gradient-to-br from-white to-shell-light" />
           ))}
           <KeyRound className="ml-2 h-6 w-6 text-shell" />
         </>
@@ -98,7 +98,7 @@ const Count: React.FC<{ to: number }> = ({ to }) => {
 /** Properties of the product, checked against the code. Not usage numbers. */
 const FACTS = [
   { value: 256, unit: '-bit', text: 'keys for every item, using AES-GCM' },
-  { value: 100000, unit: '', text: 'rounds between your password and your key' },
+  { value: 600000, unit: '', text: 'rounds of stretching for every password guess' },
   { value: 8, unit: '', text: 'security checks, run on your device' },
   { value: 0, unit: '', text: 'accounts to create' },
 ];
@@ -133,7 +133,7 @@ const Reviews: React.FC = () => (
     <ul className="grid gap-5 lg:grid-cols-3">
       {REVIEWS.map((review, i) => (
         <Reveal as="li" key={review.who} order={i}>
-          <figure className={`${review.tilt} rounded-[1.75rem] bg-shell p-7 text-[#3A0A1A] transition-transform duration-300 ease-out hover:-translate-y-1.5 hover:rotate-0`}>
+          <figure className={`${review.tilt} rounded-[1.75rem] bg-shell p-7 text-shell-ink transition-transform duration-300 ease-out hover:-translate-y-1.5 hover:rotate-0`}>
             <blockquote className="font-display text-2xl font-bold leading-snug">“{review.quote}”</blockquote>
             <figcaption className="mt-6 font-mono text-sm font-medium">{review.who}</figcaption>
           </figure>
@@ -163,7 +163,7 @@ const Dive: React.FC = () => {
   const y = useTransform(scrollYProgress, [0, 1], reduced ? ['90%', '90%'] : ['-10%', '230%']);
   const rotate = useTransform(scrollYProgress, [0, 1], reduced ? [0, 0] : [-22, 20]);
   return (
-    <div ref={ref} aria-hidden="true" className="relative h-[60vh] overflow-hidden bg-gradient-to-b from-[#B4C8F6] via-[#4059C9] to-deep dark:from-[#0E1440] dark:via-[#0E1440]">
+    <div ref={ref} aria-hidden="true" className="relative h-[60vh] overflow-hidden bg-gradient-to-b from-water-2 via-water-3 to-deep">
       <m.div style={{ y, rotate }} className="absolute left-1/2 top-0 -ml-14 w-28 sm:-ml-16 sm:w-32">
         <Clem mood="shut" />
         {[0, 1, 2].map((i) => (

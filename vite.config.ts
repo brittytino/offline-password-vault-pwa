@@ -34,8 +34,8 @@ export default defineConfig({
         id: '/',
         start_url: '/unlock',
         display: 'standalone',
-        background_color: '#F0F5FC',
-        theme_color: '#F0F5FC',
+        background_color: '#F5F8F6',
+        theme_color: '#F5F8F6',
         icons: [
           {
             src: '/icon-192.png',

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { isAuthRequired, authenticateWithPassword, initializeAuth } from '../utils/auth';
-import { isVaultInitialized, setVaultInitialized } from '../utils/storage';
+import { authenticateWithPassword, initializeAuth } from '../utils/auth';
+import { isVaultInitialized } from '../utils/storage';
 
 interface AuthContextType {
   isAuthenticated: boolean;
@@ -36,15 +36,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const initialized = await isVaultInitialized();
         setIsInitialized(initialized);
-        
-        // If initialized, check if auth is required
-        if (initialized) {
-          const authRequired = await isAuthRequired();
-          if (!authRequired) {
-            // If no auth is required, the user is automatically authenticated
-            setIsAuthenticated(true);
-          }
-        }
       } catch (error) {
         console.error('Failed to check initialization status:', error);
       } finally {
@@ -61,7 +52,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const success = await initializeAuth(password);
       if (success) {
-        await setVaultInitialized();
         setIsInitialized(true);
         return true;
       }

@@ -155,7 +155,7 @@ const NotesDemo: React.FC = () => {
 };
 
 const Tools: React.FC = () => (
-  <section id="tools" className="bg-gradient-to-b from-[#DCE8FC] to-[#B4C8F6] py-24 dark:from-[#111843] dark:to-[#0E1440] lg:py-32">
+  <section id="tools" className="bg-gradient-to-b from-water-1 to-water-2 py-24  lg:py-32">
     <div className="wrap">
       <Reveal className="mb-12 max-w-2xl">
         <h2 className="h-section">Have a play. They all work.</h2>

@@ -123,8 +123,7 @@ export async function decryptData(
     const decoder = new TextDecoder();
     const decryptedText = decoder.decode(decrypted);
     return JSON.parse(decryptedText);
-  } catch (error) {
-    console.error('Decryption failed:', error);
+  } catch {
     throw new Error('Failed to decrypt data. The key may be incorrect.');
   }
 }
@@ -202,7 +201,7 @@ export function removeChaffFromData(data: Record<string, any>): Record<string, a
 }
 
 // Helper functions
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
+export function arrayBufferToBase64(buffer: ArrayBuffer | Uint8Array): string {
   const bytes = new Uint8Array(buffer);
   let binary = '';
   for (let i = 0; i < bytes.byteLength; i++) {
@@ -211,7 +210,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
-function base64ToArrayBuffer(base64: string): ArrayBuffer {
+export function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const binaryString = atob(base64);
   const bytes = new Uint8Array(binaryString.length);
   for (let i = 0; i < binaryString.length; i++) {

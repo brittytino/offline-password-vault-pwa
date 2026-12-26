@@ -22,10 +22,6 @@ const auditStore = localforage.createInstance({
 });
 
 // Key Storage
-export async function storeKey(keyId: string, keyData: string): Promise<void> {
-  await keyStore.setItem(keyId, keyData);
-}
-
 export async function getKey(keyId: string): Promise<string | null> {
   return keyStore.getItem<string>(keyId);
 }
@@ -108,55 +104,66 @@ export async function getAuditLogs(limit = 100, offset = 0): Promise<any[]> {
   return logs.sort((a, b) => b.timestamp - a.timestamp);
 }
 
-// Export data
-export async function exportVaultData(): Promise<string> {
-  const exportData = {
-    meta: {},
-    data: {},
-    timestamp: Date.now(),
-  };
-  
-  // Export metadata
-  await metaStore.iterate((value, key) => {
-    exportData.meta[key] = value;
-  });
-  
-  // Export encrypted data
-  await dataStore.iterate((value, key) => {
-    exportData.data[key] = value;
-  });
-  
-  return JSON.stringify(exportData);
+type StoreName = 'keyStore' | 'dataStore' | 'metaStore';
+const stores = { keyStore, dataStore, metaStore };
+
+/** One write in a batch. Leave `value` out to delete the key. */
+export interface Write {
+  store: StoreName;
+  key: string;
+  value?: unknown;
 }
 
-// Import data
-export async function importVaultData(jsonData: string): Promise<void> {
+/**
+ * Apply several writes as a single transaction: all of them land, or none do.
+ * With `onlyIfAbsent`, nothing is written when that key already exists, which
+ * stops two tabs from replacing each other's keys. Returns whether it wrote.
+ */
+export async function commitAll(writes: Write[], onlyIfAbsent?: { store: StoreName; key: string }): Promise<boolean> {
+  await Promise.all(Object.values(stores).map((store) => store.ready()));
+
+  // Browsers without IndexedDB have no transactions, so write in order.
+  if (keyStore.driver() !== localforage.INDEXEDDB) {
+    if (onlyIfAbsent && (await stores[onlyIfAbsent.store].getItem(onlyIfAbsent.key)) !== null) return false;
+    for (const { store, key, value } of writes) {
+      await (value === undefined ? stores[store].removeItem(key) : stores[store].setItem(key, value));
+    }
+    return true;
+  }
+
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('secureVault');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
   try {
-    const importData = JSON.parse(jsonData);
-    
-    // Import metadata
-    for (const [key, value] of Object.entries(importData.meta)) {
-      await metaStore.setItem(key, value);
-    }
-    
-    // Import encrypted data
-    for (const [key, value] of Object.entries(importData.data)) {
-      await dataStore.setItem(key, value);
-    }
-    
-    // Log the import
-    await logAuditEvent({
-      type: 'IMPORT',
-      timestamp: Date.now(),
-      details: {
-        timestamp: importData.timestamp,
-        metaCount: Object.keys(importData.meta).length,
-        dataCount: Object.keys(importData.data).length,
-      },
+    return await new Promise<boolean>((resolve, reject) => {
+      let written = false;
+      const tx = db.transaction(Object.keys(stores), 'readwrite');
+      tx.oncomplete = () => resolve(written);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+      const write = () => {
+        written = true;
+        try {
+          for (const { store, key, value } of writes) {
+            if (value === undefined) tx.objectStore(store).delete(key);
+            else tx.objectStore(store).put(value, key);
+          }
+        } catch (error) {
+          // Without this, the writes made so far would still be saved.
+          tx.abort();
+          reject(error);
+        }
+      };
+      if (!onlyIfAbsent) return write();
+      const check = tx.objectStore(onlyIfAbsent.store).count(onlyIfAbsent.key);
+      check.onsuccess = () => {
+        if (check.result === 0) write();
+      };
     });
-  } catch (error) {
-    console.error('Import failed:', error);
-    throw new Error('Failed to import data. The file may be corrupted.');
+  } finally {
+    db.close();
   }
 }
 
@@ -174,9 +181,4 @@ export async function clearAllData(): Promise<void> {
 export async function isVaultInitialized(): Promise<boolean> {
   const initStatus = await metaStore.getItem('vaultInitialized');
   return initStatus === true;
-}
-
-// Set vault as initialized
-export async function setVaultInitialized(): Promise<void> {
-  await metaStore.setItem('vaultInitialized', true);
 }

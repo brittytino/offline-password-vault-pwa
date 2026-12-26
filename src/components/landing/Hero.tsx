@@ -53,7 +53,7 @@ const FeedClem: React.FC = () => {
     <div className="mx-auto w-full max-w-md">
       <div className="relative mx-auto w-[min(76vw,21rem)] lg:w-[24rem]">
         <div className="bob">
-          <Clem mood={mood} watch={phase === 'idle' || phase === 'returned'} look={phase === 'eating' ? [0, 1] : undefined} className="w-full" label="Clem, a pink clam and the SecureVault mascot" />
+          <Clem mood={mood} watch={phase === 'idle' || phase === 'returned'} look={phase === 'eating' ? [0, 1] : undefined} className="w-full" label="Clem, a lilac clam and the SecureVault mascot" />
         </div>
         <AnimatePresence>
           {phase === 'eating' &&
@@ -62,7 +62,7 @@ const FeedClem: React.FC = () => {
               <m.span
                 key={i}
                 aria-hidden="true"
-                className="absolute left-1/2 top-full h-4 w-4 rounded-full bg-gradient-to-br from-white to-[#C9D3FF] shadow-[0_2px_6px_rgb(16_24_58/.25)]"
+                className="absolute left-1/2 top-full h-4 w-4 rounded-full bg-gradient-to-br from-white to-shell-light shadow-[0_2px_6px_rgb(12_26_23/.25)]"
                 initial={{ x: (i - pearls / 2) * 20, y: 34, scale: 0, opacity: 1 }}
                 animate={{ x: [(i - pearls / 2) * 20, (i - pearls / 2) * 14, -8], y: [34, -40 - (i % 3) * 22, -165], scale: [0, 1, 0.5], opacity: [1, 1, 0] }}
                 transition={{ duration: 0.75, delay: i * 0.03, times: [0, 0.45, 1], ease: 'easeInOut' }}
@@ -144,8 +144,8 @@ const Hero: React.FC = () => {
         </m.div>
         <m.div style={{ y: clemY }}><FeedClem /></m.div>
       </div>
-      <Wave seconds={26} className="text-[#C9DAFA] dark:text-[#18205A]" />
-      <Wave seconds={17} className="!h-16 text-[#DCE8FC] dark:text-[#111843]" />
+      <Wave seconds={26} className="text-water-crest" />
+      <Wave seconds={17} className="!h-16 text-water-1" />
     </section>
   );
 };

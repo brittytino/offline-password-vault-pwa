@@ -18,11 +18,11 @@ const QUESTIONS = [
   },
   {
     q: 'Can I see my vault on my phone and my laptop?',
-    a: 'Each browser has its own separate vault. There is no sync, which is also why there is no account.',
+    a: 'Each browser has its own separate vault, with no sync between them. You can copy items across with a backup file.',
   },
   {
     q: 'What if I clear my browser data?',
-    a: 'Clearing site data deletes the vault along with it, and a backup file can only restore into the vault it came from. Keep a separate copy of anything you could not replace.',
+    a: 'Clearing site data deletes the vault along with it. If you have a backup file, create a new vault and restore it there with your backup password.',
   },
   {
     q: 'Do I have to install it?',
@@ -49,8 +49,8 @@ const Questions: React.FC = () => (
 
 const Kelp: React.FC<{ className: string; delay: number }> = ({ className, delay }) => (
   <svg viewBox="0 0 60 260" aria-hidden="true" className={`absolute bottom-0 origin-bottom ${className}`} style={{ animation: `sway 7s ease-in-out ${delay}s infinite` }}>
-    <path d="M30 260C10 210 50 170 28 120S36 40 30 6" fill="none" stroke="#1E6A78" strokeWidth="7" strokeLinecap="round" />
-    <path d="M27 206q-24-6-24-28 24 2 27 22M32 160q24-6 24-28-24 2-27 22M25 112q-22-8-20-30 22 4 23 24M33 66q20-6 20-26-20 2-23 20" fill="#1E6A78" />
+    <path d="M30 260C10 210 50 170 28 120S36 40 30 6" fill="none" className="stroke-kelp" strokeWidth="7" strokeLinecap="round" />
+    <path d="M27 206q-24-6-24-28 24 2 27 22M32 160q24-6 24-28-24 2-27 22M25 112q-22-8-20-30 22 4 23 24M33 66q20-6 20-26-20 2-23 20" className="fill-kelp" />
   </svg>
 );
 
@@ -82,37 +82,37 @@ const Seabed: React.FC = () => {
         </div>
         <div className="relative mt-10 h-72 sm:h-80">
           <m.svg style={{ y: farY }} viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 bottom-0 h-44 w-full">
-            <path d="M0 90C220 20 420 40 640 80S1120 130 1440 40V200H0Z" fill="#141B4A" />
+            <path d="M0 90C220 20 420 40 640 80S1120 130 1440 40V200H0Z" className="fill-deep-2" />
           </m.svg>
           <Kelp className="left-[7%] h-56 sm:h-72" delay={0} />
           <Kelp className="left-[13%] h-36 sm:h-48" delay={-2.5} />
           <Kelp className="right-[8%] h-48 sm:h-64" delay={-1.2} />
           <Clem mood={awake ? 'happy' : 'sleep'} className="absolute bottom-6 left-1/2 w-48 -translate-x-1/2 text-foam sm:w-60" />
           <svg viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 -bottom-px h-16 w-full">
-            <path d="M0 50C260 0 480 10 720 34S1200 80 1440 30V120H0Z" fill="#1D2660" />
+            <path d="M0 50C260 0 480 10 720 34S1200 80 1440 30V120H0Z" className="fill-deep-sand" />
           </svg>
         </div>
       </section>
 
-      <footer className="bg-[#1D2660]">
+      <footer className="bg-deep-sand">
         <div className="wrap grid gap-10 pb-10 pt-8 sm:grid-cols-[1.6fr_1fr_1fr]">
           <div>
             <Logo />
-            <p className="mt-3 max-w-xs text-[#C3CCF3]">An offline vault for passwords, notes and cards, guarded by a clam.</p>
+            <p className="mt-3 max-w-xs text-mist">An offline vault for passwords, notes and cards, guarded by a clam.</p>
           </div>
           {FOOTER.map((group) => (
             <nav key={group.title} aria-label={group.title}>
               <h3 className="mb-3 font-bold">{group.title}</h3>
               <ul className="space-y-1">
                 {group.links.map(([label, to]) => {
-                  const className = 'inline-block py-1 text-[#C3CCF3] transition-colors hover:text-white';
+                  const className = 'inline-block py-1 text-mist transition-colors hover:text-white';
                   return <li key={to}>{to.startsWith('#') ? <a href={to} className={className}>{label}</a> : <Link to={to} className={className}>{label}</Link>}</li>;
                 })}
               </ul>
             </nav>
           ))}
         </div>
-        <p className="wrap border-t border-white/10 py-6 text-sm text-[#C3CCF3]">© {new Date().getFullYear()} SecureVault. All rights reserved.</p>
+        <p className="wrap border-t border-white/10 py-6 text-sm text-mist">© {new Date().getFullYear()} SecureVault. All rights reserved.</p>
       </footer>
     </div>
   );

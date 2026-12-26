@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { CheckCircle, Download, Upload } from 'lucide-react';
 import { useNotification } from '../contexts/NotificationContext';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { exportVaultData, importVaultData } from '../utils/storage';
+import { useAuth } from '../contexts/AuthContext';
+import { useData } from '../contexts/DataContext';
+import { createBackup, restoreBackup } from '../utils/backup';
 import Modal from '../components/ui/Modal';
 import PasswordInput from '../components/ui/PasswordInput';
 import { Callout, EmptyState, PageHeader, PanelTitle, Spinner } from '../components/ui/kit';
@@ -16,8 +18,11 @@ const DataBackup: React.FC = () => {
   const [showImportModal, setShowImportModal] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [importPassword, setImportPassword] = useState('');
+  const [importError, setImportError] = useState<string | null>(null);
   const [backupHistory, setBackupHistory] = useState<{date: number, size: number}[]>([]);
   const { addNotification } = useNotification();
+  const { masterKey } = useAuth();
+  const { refreshItems } = useData();
 
   // Mock function to load backup history
   const loadBackupHistory = () => {
@@ -51,10 +56,11 @@ const DataBackup: React.FC = () => {
       return;
     }
 
+    if (!masterKey) return;
+
     setIsExporting(true);
     try {
-      // In a real implementation, we would encrypt the backup with the provided password
-      const exportData = await exportVaultData();
+      const { file: exportData, count, skipped } = await createBackup(masterKey, backupPassword);
       
       // Create a download link
       const blob = new Blob([exportData], { type: 'application/json' });
@@ -82,9 +88,9 @@ const DataBackup: React.FC = () => {
       localStorage.setItem('lastBackupDate', Date.now().toString());
       
       addNotification({
-        type: 'success',
-        message: 'Backup exported successfully',
-        duration: 3000,
+        type: skipped ? 'warning' : 'success',
+        message: `Backed up ${count} ${count === 1 ? 'item' : 'items'}.${skipped ? ` ${skipped} could not be read and were left out.` : ''}`,
+        duration: 5000,
       });
       
       setShowExportModal(false);
@@ -121,45 +127,25 @@ const DataBackup: React.FC = () => {
       return;
     }
 
+    if (!masterKey) return;
+
     setIsImporting(true);
+    setImportError(null);
     try {
-      const reader = new FileReader();
-      
-      reader.onload = async (e) => {
-        try {
-          const content = e.target?.result as string;
-          // In a real implementation, we would decrypt the backup with the provided password
-          await importVaultData(content);
-          
-          addNotification({
-            type: 'success',
-            message: 'Backup imported successfully',
-            duration: 3000,
-          });
-          
-          setShowImportModal(false);
-          setSelectedFile(null);
-          setImportPassword('');
-        } catch (error) {
-          console.error('Import failed:', error);
-          addNotification({
-            type: 'error',
-            message: 'Failed to import backup. The file may be corrupted or the password is incorrect.',
-            duration: 5000,
-          });
-        } finally {
-          setIsImporting(false);
-        }
-      };
-      
-      reader.readAsText(selectedFile);
-    } catch (error) {
-      console.error('Import failed:', error);
+      const count = await restoreBackup(await selectedFile.text(), importPassword, masterKey);
+      await refreshItems();
       addNotification({
-        type: 'error',
-        message: 'Failed to read the backup file',
-        duration: 3000,
+        type: 'success',
+        message: `Restored ${count} ${count === 1 ? 'item' : 'items'}.`,
+        duration: 5000,
       });
+      setShowImportModal(false);
+      setSelectedFile(null);
+      setImportPassword('');
+      setImportError(null);
+    } catch (error) {
+      setImportError((error as Error).message);
+    } finally {
       setIsImporting(false);
     }
   };
@@ -174,24 +160,20 @@ const DataBackup: React.FC = () => {
 
   return (
     <div className="fade-in">
-      <PageHeader title="Backup & restore" lead="Undo a bad edit or a deleted item by keeping a recent copy." />
-
-      <Callout tone="warning" className="mb-6">
-        A backup restores into this vault only. It can't rebuild your vault after a reset, after clearing browser data, or on another device.
-      </Callout>
+      <PageHeader title="Backup & restore" lead="Your vault lives only on this device, so keep a spare." />
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className="panel flex flex-col p-6 sm:p-7">
           <Download className="mb-4 h-7 w-7 text-primary" aria-hidden="true" />
           <h2 className="text-2xl font-bold">Make a backup</h2>
-          <p className="mb-6 mt-2 text-base-content/75">Download your encrypted items as a single file. Once a month is a good rhythm.</p>
+          <p className="mb-6 mt-2 text-base-content/75">Download everything as one file, encrypted with a password you choose. Once a month is a good rhythm, and two places are better than one.</p>
           <button type="button" className="btn btn-primary mt-auto self-start" onClick={() => setShowExportModal(true)}>Create backup</button>
         </section>
         <section className="panel flex flex-col p-6 sm:p-7">
           <Upload className="mb-4 h-7 w-7 text-primary" aria-hidden="true" />
           <h2 className="text-2xl font-bold">Restore a backup</h2>
-          <p className="mb-6 mt-2 text-base-content/75">Load a backup made from this vault. Items are added or updated, and nothing already here is deleted.</p>
-          <button type="button" className="btn-quiet mt-auto self-start" onClick={() => setShowImportModal(true)}>Restore from file</button>
+          <p className="mb-6 mt-2 text-base-content/75">Works in any vault, including a brand new one on another device. Items are added or updated, and nothing already here is deleted.</p>
+          <button type="button" className="btn-quiet mt-auto self-start" onClick={() => { setImportError(null); setShowImportModal(true); }}>Restore from file</button>
         </section>
       </div>
 
@@ -227,7 +209,7 @@ const DataBackup: React.FC = () => {
           <form id="export-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); handleExport(); }}>
             <PasswordInput label="Backup password" autoComplete="new-password" value={backupPassword} onChange={(e) => setBackupPassword(e.target.value)} hint={<span className="text-base-content/70">At least 8 characters.</span>} />
             <PasswordInput label="Confirm password" autoComplete="new-password" value={confirmBackupPassword} onChange={(e) => setConfirmBackupPassword(e.target.value)} />
-            <Callout tone="info">You'll be asked for a backup password when you restore.</Callout>
+            <Callout tone="warning">You need this password to restore. Without it the file can't be opened, by anyone.</Callout>
           </form>
         </Modal>
       )}
@@ -250,7 +232,8 @@ const DataBackup: React.FC = () => {
               <input id="backup-file" type="file" className="file-input file-input-bordered w-full" accept=".json" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
             </div>
             <PasswordInput label="Backup password" value={importPassword} onChange={(e) => setImportPassword(e.target.value)} />
-            <Callout tone="warning">Only restore backups made from this vault. A file from a different vault can lock you out of this one.</Callout>
+            <p className="hint">Is it an older backup, from before backups had their own password? Use the master password you had when you made it.</p>
+            {importError && <Callout tone="error">{importError}</Callout>}
           </form>
         </Modal>
       )}
