@@ -1,3 +1,4 @@
+import { openWithContactPhrase } from './emergency';
 import { createKeyring, recoverKeyring, setRecoveryPhrase, unlockKeyring } from './keyring';
 import { storeMeta, getMeta, logAuditEvent } from './storage';
 
@@ -45,6 +46,13 @@ export async function authenticateWithPassword(password: string): Promise<{ succ
 export async function resetPassword(phrase: string, newPassword: string): Promise<{ success: boolean; key?: CryptoKey }> {
   const key = await recoverKeyring(phrase, newPassword);
   await logAuditEvent({ type: 'PASSWORD_RESET', timestamp: Date.now(), details: { success: key !== null } });
+  return key ? { success: true, key } : { success: false };
+}
+
+// Open the vault with an emergency contact's words
+export async function authenticateAsContact(phrase: string): Promise<{ success: boolean; key?: CryptoKey }> {
+  const key = await openWithContactPhrase(phrase);
+  await logAuditEvent({ type: 'EMERGENCY_ACCESS', timestamp: Date.now(), details: { success: key !== null } });
   return key ? { success: true, key } : { success: false };
 }
 

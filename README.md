@@ -37,6 +37,8 @@ npm run lint
 
 One random key encrypts every item. It is stored only in encrypted form, twice: once locked by the master password and once by the recovery phrase (12 BIP39 words). Resetting a forgotten password uses the phrase to open the key, then locks it with the new password. Losing both means the vault can't be opened. See `src/utils/keyring.ts`.
 
+Emergency contacts each get their own 12 words, which open the vault on this device or an exported emergency file anywhere else. There is no server, so there is no waiting period. See `src/utils/emergency.ts`.
+
 The app uses client-side routing, so the host must serve `index.html` for unknown paths.
 
 ## License

@@ -101,7 +101,7 @@ const QUESTIONS = [
   },
   {
     q: 'Does anything ever leave my device?',
-    a: 'Your vault items, master password and recovery phrase do not. One feature sends a message: emergency access uses Web3Forms, a form service, to send the name, email address and recovery key of a contact you add.',
+    a: 'No. Your items, passwords and recovery words stay in this browser. A backup or an emergency file leaves only when you save one and hand it on yourself, and both are encrypted.',
   },
   {
     q: 'Can I see my vault on my phone and my laptop?',

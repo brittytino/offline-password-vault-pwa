@@ -11,6 +11,7 @@ import PasswordInput from '../components/ui/PasswordInput';
 import { Callout, Loader, Spinner } from '../components/ui/kit';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import RecoveryPhrase from '../components/RecoveryPhrase';
+import { hasEmergencyContacts } from '../utils/emergency';
 import { hasRecoveryPhrase } from '../utils/keyring';
 import { createRecoveryPhrase, isValidPhrase, normalizePhrase } from '../utils/recovery';
 import { clearAllData } from '../utils/storage';
@@ -26,7 +27,7 @@ const STEPS = ['Password', 'Recovery phrase', 'Finish'];
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, isInitialized, isLoading, login, initialize, recover } = useAuth();
+  const { isAuthenticated, isInitialized, isLoading, login, initialize, recover, openAsContact } = useAuth();
   const { addNotification } = useNotification();
   
   const [password, setPassword] = useState('');
@@ -40,6 +41,9 @@ const Login: React.FC = () => {
   const [forgot, setForgot] = useState(false);
   const [canRecover, setCanRecover] = useState<boolean | null>(null);
   const [phraseInput, setPhraseInput] = useState('');
+  // Emergency access, offered only when this vault has contacts.
+  const [emergency, setEmergency] = useState(false);
+  const [hasContacts, setHasContacts] = useState(false);
   const [showStartOver, setShowStartOver] = useState(false);
 
   // Recovery phrase for new vault setup. It never leaves this page.
@@ -51,6 +55,10 @@ const Login: React.FC = () => {
       navigate('/dashboard');
     }
   }, [isAuthenticated, navigate]);
+
+  useEffect(() => {
+    hasEmergencyContacts().then(setHasContacts, () => {});
+  }, []);
 
   // Validate password strength
   const validatePassword = (password: string): boolean => {
@@ -148,6 +156,7 @@ const Login: React.FC = () => {
 
   const closeForgot = () => {
     setForgot(false);
+    setEmergency(false);
     setError(null);
     setPassword('');
     setConfirmPassword('');
@@ -178,6 +187,24 @@ const Login: React.FC = () => {
     }
   };
 
+  const handleEmergency = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      if (await openAsContact(normalizePhrase(phraseInput))) {
+        navigate('/dashboard');
+      } else {
+        setError("Those words don't open this vault. Check the spelling and the order.");
+      }
+    } catch (err) {
+      setError('An unexpected error occurred. Please try again.');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleStartOver = async () => {
     try {
       await clearAllData();
@@ -189,7 +216,7 @@ const Login: React.FC = () => {
     }
   };
 
-  usePageTitle(forgot ? 'Forgot password' : isInitialized ? 'Unlock' : 'Create your vault');
+  usePageTitle(emergency ? 'Emergency access' : forgot ? 'Forgot password' : isInitialized ? 'Unlock' : 'Create your vault');
 
   // Clem looks away while a password is typed, and peeks when it is revealed.
   let mood: ClemMood = 'open';
@@ -266,6 +293,24 @@ const Login: React.FC = () => {
     </>
   );
 
+  const phraseField = (label: string) => (
+    <div>
+      <label htmlFor="phrase" className="field-label">{label}</label>
+      <textarea
+        id="phrase"
+        className="field min-h-24 font-mono"
+        placeholder="Twelve words, in order"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={phraseInput}
+        onChange={(e) => setPhraseInput(e.target.value)}
+        autoFocus
+        required
+      />
+    </div>
+  );
+
   // Hold until storage has answered, so returning users never see setup flash by.
   // `loading` marks our own request: the form must stay mounted for that.
   if (isLoading && !loading) {
@@ -274,12 +319,28 @@ const Login: React.FC = () => {
 
   // Render login form
   if (isInitialized && !(step === 3 && loading)) {
-    if (forgot && canRecover !== null) {
-      const back = (
-        <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={closeForgot} disabled={loading}>
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to unlock
-        </button>
+    const back = (
+      <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={closeForgot} disabled={loading}>
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to unlock
+      </button>
+    );
+
+    if (emergency) {
+      return frame(
+        'Emergency access',
+        'Were you given twelve words by the owner of this vault? Enter them here to open it.',
+        <form onSubmit={handleEmergency} className="space-y-5">
+          {phraseField('Emergency words')}
+          <Callout tone="info">The owner will see that the vault was opened this way.</Callout>
+          <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading || !phraseInput.trim()}>
+            {loading ? <><Spinner /> Opening the vault…</> : 'Open vault'}
+          </button>
+          {back}
+        </form>
       );
+    }
+
+    if (forgot && canRecover !== null) {
       const startOver = (
         <>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowStartOver(true)} disabled={loading}>Start over</button>
@@ -307,21 +368,7 @@ const Login: React.FC = () => {
         'Forgot it? No panic',
         'Enter your recovery phrase and choose a new master password. Your items stay as they are.',
         <form onSubmit={handleRecover} className="space-y-5">
-          <div>
-            <label htmlFor="phrase" className="field-label">Recovery phrase</label>
-            <textarea
-              id="phrase"
-              className="field min-h-24 font-mono"
-              placeholder="Twelve words, in order"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={phraseInput}
-              onChange={(e) => setPhraseInput(e.target.value)}
-              autoFocus
-              required
-            />
-          </div>
+          {phraseField('Recovery phrase')}
           {newPasswordFields('New master password', false)}
           <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading || !phraseInput.trim() || password !== confirmPassword || !validatePassword(password)}>
             {loading ? <><Spinner /> Opening your vault…</> : 'Set new password'}
@@ -347,9 +394,16 @@ const Login: React.FC = () => {
         <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading}>
           {loading ? <><Spinner /> Unlocking…</> : 'Unlock vault'}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={openForgot} disabled={loading}>
-          Forgot password?
-        </button>
+        <div className="flex justify-between">
+          <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={openForgot} disabled={loading}>
+            Forgot password?
+          </button>
+          {hasContacts && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setEmergency(true); setError(null); setPassword(''); }} disabled={loading}>
+              Emergency access
+            </button>
+          )}
+        </div>
       </form>
     );
   }

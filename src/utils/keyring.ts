@@ -71,11 +71,11 @@ async function tryDecrypt<T>(item: Encrypted, keys: CryptoKey[]): Promise<T | nu
 }
 
 /** The working copy: usable for this session, but scripts can't read it back out. */
-async function loadVaultKey(rawBase64: string): Promise<CryptoKey> {
+export async function loadVaultKey(rawBase64: string): Promise<CryptoKey> {
   return window.crypto.subtle.importKey('raw', base64ToArrayBuffer(rawBase64), 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
-const newRawKey = () => arrayBufferToBase64(window.crypto.getRandomValues(new Uint8Array(32)));
+export const newRawKey = () => arrayBufferToBase64(window.crypto.getRandomValues(new Uint8Array(32)));
 
 /** Create the key for a new vault. False if this browser already has a vault. */
 export async function createKeyring(password: string, phrase: string): Promise<boolean> {
@@ -101,6 +101,12 @@ export async function unlockKeyring(password: string): Promise<{ key: CryptoKey;
   return raw ? { key: await loadVaultKey(raw), upgraded } : null;
 }
 
+/** The vault key itself, for locking another copy of it. Null for a wrong password. */
+export async function unwrapVaultKey(password: string): Promise<string | null> {
+  const keyring: Sealed | null = await getMeta('keyring');
+  return keyring && openWithPassword<string>(keyring, password);
+}
+
 /** Whether a forgotten password can be reset. Older vaults have no phrase until one is made in Settings. */
 export async function hasRecoveryPhrase(): Promise<boolean> {
   return (await getMeta('recovery')) !== null;
@@ -117,8 +123,7 @@ export async function recoverKeyring(phrase: string, newPassword: string): Promi
 
 /** Give the vault a new recovery phrase. The previous one stops working. */
 export async function setRecoveryPhrase(password: string, phrase: string): Promise<boolean> {
-  const keyring: Sealed | null = await getMeta('keyring');
-  const raw = keyring && (await openWithPassword<string>(keyring, password));
+  const raw = await unwrapVaultKey(password);
   if (!raw) return false;
   await storeMeta('recovery', await sealWithPassword(raw, phrase));
   return true;

@@ -1,5 +1,6 @@
-import { decryptData, encryptData } from './crypto';
+import { decryptData, encryptData, importKey } from './crypto';
 import { legacyKey, openWithPassword, sealWithPassword, type Sealed } from './keyring';
+import { normalizePhrase } from './recovery';
 import { commitAll, getData, listData, logAuditEvent, type Write } from './storage';
 
 const FORMAT = 'securevault-backup';
@@ -27,8 +28,8 @@ const isItem = (item: unknown): item is BackupItem => {
   );
 };
 
-/** Every item, encrypted with the backup password. The file needs nothing from this browser. */
-export async function createBackup(vaultKey: CryptoKey, backupPassword: string): Promise<{ file: string; count: number; skipped: number }> {
+/** Every item in the open vault, decrypted. */
+export async function readItems(vaultKey: CryptoKey): Promise<{ items: BackupItem[]; skipped: number }> {
   const items: BackupItem[] = [];
   let skipped = 0;
   for (const id of await listData()) {
@@ -39,6 +40,12 @@ export async function createBackup(vaultKey: CryptoKey, backupPassword: string):
       skipped++;
     }
   }
+  return { items, skipped };
+}
+
+/** Every item, encrypted with the backup password. The file needs nothing from this browser. */
+export async function createBackup(vaultKey: CryptoKey, backupPassword: string): Promise<{ file: string; count: number; skipped: number }> {
+  const { items, skipped } = await readItems(vaultKey);
   const sealed = await sealWithPassword({ items }, backupPassword);
   await logAuditEvent({ type: 'EXPORT', timestamp: Date.now(), details: { success: true, count: items.length } });
   return { file: JSON.stringify({ format: FORMAT, version: 2, createdAt: Date.now(), ...sealed }), count: items.length, skipped };
@@ -62,6 +69,8 @@ export async function restoreBackup(file: string, password: string, vaultKey: Cr
     const content = await openWithPassword<{ items: unknown[] }>(parsed as Sealed, password);
     if (!Array.isArray(content?.items)) throw new Error('Wrong password, or the file is damaged.');
     items = content.items;
+  } else if (parsed?.format === 'securevault-emergency') {
+    items = await readEmergencyFile(parsed, password);
   } else if (typeof parsed?.meta?.authSalt === 'string' && parsed.data) {
     items = await readLegacyBackup(parsed, password);
   } else {
@@ -79,6 +88,20 @@ export async function restoreBackup(file: string, password: string, vaultKey: Cr
   await commitAll(writes);
   await logAuditEvent({ type: 'IMPORT', timestamp: Date.now(), details: { success: true, count: valid.length } });
   return valid.length;
+}
+
+/** Made by `createEmergencyFile`. The contact's twelve words open a key, which opens the items. */
+async function readEmergencyFile(file: { version: number; key: Sealed; content: { ciphertext: string; iv: string } }, words: string): Promise<unknown[]> {
+  if (file.version !== 1) throw new Error('This emergency file was made by a newer version of SecureVault.');
+  const fileKey = file.key && (await openWithPassword<string>(file.key, normalizePhrase(words)));
+  try {
+    if (!fileKey) throw new Error('Wrong words');
+    const { items } = await decryptData(file.content.ciphertext, file.content.iv, await importKey(fileKey));
+    if (Array.isArray(items)) return items;
+  } catch {
+    // Same message for both causes.
+  }
+  throw new Error("Those words don't open this emergency file. Check the spelling and the order.");
 }
 
 /** Older backups hold items encrypted with the master password of the day. */

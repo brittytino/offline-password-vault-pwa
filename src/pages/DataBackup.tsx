@@ -232,7 +232,7 @@ const DataBackup: React.FC = () => {
               <input id="backup-file" type="file" className="file-input file-input-bordered w-full" accept=".json" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
             </div>
             <PasswordInput label="Backup password" value={importPassword} onChange={(e) => setImportPassword(e.target.value)} />
-            <p className="hint">Is it an older backup, from before backups had their own password? Use the master password you had when you made it.</p>
+            <p className="hint">Given an emergency file? Enter your twelve words as the password. Is it an older backup, from before backups had their own password? Use the master password you had when you made it.</p>
             {importError && <Callout tone="error">{importError}</Callout>}
           </form>
         </Modal>
