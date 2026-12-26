@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Download, FileText, Key, Lock, Plus } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import Clem3D from '../components/brand/Clem3D';
+import { hasRecoveryPhrase } from '../utils/keyring';
 import { measureStrength } from '../utils/password';
 import { usePageTitle } from '../hooks/usePageTitle';
 import ItemIcon, { ITEM_LABELS } from '../components/ui/ItemIcon';
@@ -17,7 +18,12 @@ const ACTIONS = [
 
 const Dashboard: React.FC = () => {
   const { items, isLoading, error, refreshItems } = useData();
+  const [needsPhrase, setNeedsPhrase] = useState(false);
   usePageTitle('Dashboard');
+
+  useEffect(() => {
+    hasRecoveryPhrase().then((has) => setNeedsPhrase(!has), () => {});
+  }, []);
 
   useEffect(() => {
     refreshItems();
@@ -40,6 +46,11 @@ const Dashboard: React.FC = () => {
   return (
     <div className="fade-in">
       {error && <Callout tone="error" className="mb-6">{error}</Callout>}
+      {needsPhrase && (
+        <Callout tone="warning" className="mb-4">
+          If you forget your master password, there is no way back in yet. <Link to="/settings" className="font-semibold underline underline-offset-4">Create a recovery phrase</Link>
+        </Callout>
+      )}
 
       <section className="stage mb-4 grid lg:min-h-[24rem] lg:grid-cols-[1.25fr_1fr]">
         <div className="relative z-10 flex flex-col justify-between gap-10 p-6 sm:p-10">

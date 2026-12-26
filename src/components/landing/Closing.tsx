@@ -97,11 +97,11 @@ export const Reviews: React.FC = () => (
 const QUESTIONS = [
   {
     q: 'What happens if I forget my master password?',
-    a: 'There is no way to recover it, so choose one you will remember and keep a written copy somewhere safe.',
+    a: 'Use your recovery phrase: twelve words you are given during setup. They let you choose a new password, and your items stay as they are. We never see the phrase, so if you lose both, nobody can open the vault.',
   },
   {
     q: 'Does anything ever leave my device?',
-    a: 'Your vault items do not. Two features send a message through Web3Forms, a form service: setup sends your recovery phrase, and emergency access sends the name, email address and recovery key of a contact you add.',
+    a: 'Your vault items, master password and recovery phrase do not. One feature sends a message: emergency access uses Web3Forms, a form service, to send the name, email address and recovery key of a contact you add.',
   },
   {
     q: 'Can I see my vault on my phone and my laptop?',

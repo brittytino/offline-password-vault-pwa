@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { authenticateWithPassword, initializeAuth } from '../utils/auth';
+import { authenticateWithPassword, initializeAuth, resetPassword } from '../utils/auth';
 import { isVaultInitialized } from '../utils/storage';
 
 interface AuthContextType {
@@ -9,7 +9,9 @@ interface AuthContextType {
   masterKey: CryptoKey | null;
   login: (password: string) => Promise<boolean>;
   logout: () => void;
-  initialize: (password: string) => Promise<boolean>;
+  initialize: (password: string, recoveryPhrase: string) => Promise<boolean>;
+  /** Set a new password with the recovery phrase, and unlock. False for a wrong phrase; throws if saving fails. */
+  recover: (recoveryPhrase: string, newPassword: string) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -20,6 +22,7 @@ const AuthContext = createContext<AuthContextType>({
   login: async () => false,
   logout: () => {},
   initialize: async () => false,
+  recover: async () => false,
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -47,10 +50,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   // Initialize the vault
-  const initialize = async (password: string): Promise<boolean> => {
+  const initialize = async (password: string, recoveryPhrase: string): Promise<boolean> => {
     setIsLoading(true);
     try {
-      const success = await initializeAuth(password);
+      const success = await initializeAuth(password, recoveryPhrase);
       if (success) {
         setIsInitialized(true);
         return true;
@@ -83,6 +86,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const recover = async (recoveryPhrase: string, newPassword: string): Promise<boolean> => {
+    setIsLoading(true);
+    try {
+      const { success, key } = await resetPassword(recoveryPhrase, newPassword);
+      if (!success || !key) return false;
+      setIsAuthenticated(true);
+      setMasterKey(key);
+      return true;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Logout
   const logout = () => {
     setIsAuthenticated(false);
@@ -99,6 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         logout,
         initialize,
+        recover,
       }}
     >
       {children}

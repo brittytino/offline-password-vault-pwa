@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, Copy } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -9,7 +9,11 @@ import Clem3D from '../components/brand/Clem3D';
 import Logo from '../components/brand/Logo';
 import PasswordInput from '../components/ui/PasswordInput';
 import { Callout, Loader, Spinner } from '../components/ui/kit';
-import useWeb3Forms from '@web3forms/react';
+import ConfirmModal from '../components/ui/ConfirmModal';
+import RecoveryPhrase from '../components/RecoveryPhrase';
+import { hasRecoveryPhrase } from '../utils/keyring';
+import { createRecoveryPhrase, isValidPhrase, normalizePhrase } from '../utils/recovery';
+import { clearAllData } from '../utils/storage';
 
 const RULES = [
   { label: '8+ characters', test: (p: string) => p.length >= 8 },
@@ -22,7 +26,7 @@ const STEPS = ['Password', 'Recovery phrase', 'Finish'];
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, isInitialized, isLoading, login, initialize } = useAuth();
+  const { isAuthenticated, isInitialized, isLoading, login, initialize, recover } = useAuth();
   const { addNotification } = useNotification();
   
   const [password, setPassword] = useState('');
@@ -32,53 +36,14 @@ const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
-  const [resetToken, setResetToken] = useState('');
-  const [showResetForm, setShowResetForm] = useState(false);
-  const [hasSentResetMail, setHasSentResetMail] = useState(false);
-  const [showResetToken, setShowResetToken] = useState(false);
-  
-  // Recovery phrase for new vault setup
-  const [recoveryPhrase, setRecoveryPhrase] = useState('');
+  // Forgotten password. Null until we know whether this vault has a recovery phrase.
+  const [forgot, setForgot] = useState(false);
+  const [canRecover, setCanRecover] = useState<boolean | null>(null);
+  const [phraseInput, setPhraseInput] = useState('');
+  const [showStartOver, setShowStartOver] = useState(false);
 
-  const { submit } = useWeb3Forms({
-    access_key: 'c4606a75-a3cb-4e95-976c-e01f6345091f',
-    settings: {
-      from_name: 'Secure Vault',
-      subject: 'Your Recovery Phrase',
-    },
-    onSuccess: () => {
-      addNotification({
-        type: 'success',
-        message: 'Recovery phrase has been sent to your secure inbox',
-        duration: 5000,
-      });
-    },
-    onError: (error) => {
-      console.error('Failed to send recovery phrase:', error);
-    }
-  });
-
-  // Send recovery phrase to Web3Forms
-  const sendRecoveryPhrase = async () => {
-    try {
-      await submit({
-        email: 'securevault@example.com',
-        message: `
-Secure Vault - Your Recovery Phrase
-
-Your recovery phrase is:
-${recoveryPhrase}
-
-IMPORTANT: Keep this phrase safe and secure. It can be used to recover your vault if you forget your password.
-
-Best regards,
-Secure Vault Team
-        `,
-      });
-    } catch (error) {
-      console.error('Failed to send recovery phrase:', error);
-    }
-  };
+  // Recovery phrase for new vault setup. It never leaves this page.
+  const [recoveryPhrase] = useState(createRecoveryPhrase);
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -86,28 +51,6 @@ Secure Vault Team
       navigate('/dashboard');
     }
   }, [isAuthenticated, navigate]);
-
-  // Generate recovery phrase
-  useEffect(() => {
-    const generateRecoveryPhrase = () => {
-      const words = [
-        'apple', 'banana', 'orange', 'grape', 'lemon', 'peach', 'mango', 'kiwi',
-        'plum', 'cherry', 'melon', 'berry', 'pear', 'apricot', 'fig', 'lime',
-        'coconut', 'avocado', 'olive', 'peanut', 'walnut', 'almond', 'cashew', 'pistachio'
-      ];
-      
-      const randomWords = [];
-      for (let i = 0; i < 12; i++) {
-        const randomIndex = Math.floor(Math.random() * words.length);
-        randomWords.push(words[randomIndex]);
-      }
-      
-      return randomWords.join(' ');
-    };
-    
-    const phrase = generateRecoveryPhrase();
-    setRecoveryPhrase(phrase);
-  }, []);
 
   // Validate password strength
   const validatePassword = (password: string): boolean => {
@@ -121,7 +64,7 @@ Secure Vault Team
     return hasNumber && hasUppercase && hasSpecial && isLongEnough;
   };
 
-  const handleCreateVault = async (e: React.FormEvent) => {
+  const handleCreateVault = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     
@@ -135,10 +78,6 @@ Secure Vault Team
       return;
     }
     
-    // Send recovery phrase only when continuing to next step
-    setLoading(true);
-    await sendRecoveryPhrase();
-    setLoading(false);
     setStep(2);
   };
 
@@ -149,7 +88,7 @@ Secure Vault Team
   const handleFinalizeVaultCreation = async () => {
     setLoading(true);
     try {
-      const success = await initialize(password);
+      const success = await initialize(password, recoveryPhrase);
       if (success) {
         await login(password);
         addNotification({
@@ -199,55 +138,58 @@ Secure Vault Team
     }
   };
 
-  const handleForgotPassword = async () => {
+  const openForgot = async () => {
+    setForgot(true);
+    setError(null);
+    setPassword('');
+    setConfirmPassword('');
+    setCanRecover(await hasRecoveryPhrase().catch(() => false));
+  };
+
+  const closeForgot = () => {
+    setForgot(false);
+    setError(null);
+    setPassword('');
+    setConfirmPassword('');
+    setPhraseInput('');
+  };
+
+  const handleRecover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const phrase = normalizePhrase(phraseInput);
+    if (!isValidPhrase(phrase)) {
+      setError("Those twelve words don't fit together. Check the spelling and the order.");
+      return;
+    }
     setLoading(true);
     try {
-      if (!hasSentResetMail) {
-        // Send to Web3Forms only once
-        await submit({
-          email: 'securevault@example.com',
-          message: `
-Secure Vault - Password Reset Request
-
-Your password reset token is: FKU69$eX
-
-This token will expire in 1 hour.
-
-If you did not request this reset, please ignore this message.
-
-Best regards,
-Secure Vault Team
-          `,
-        });
-        setHasSentResetMail(true);
+      if (await recover(phrase, password)) {
+        addNotification({ type: 'success', message: 'New password saved. Your vault is open.', duration: 5000 });
+        navigate('/dashboard');
+      } else {
+        setError("That phrase doesn't open this vault. If you made a newer one in Settings, only the newest works.");
       }
-
-      // Show processing state
-      addNotification({
-        type: 'info',
-        message: 'Processing your reset request...',
-        duration: 5000,
-      });
-
-      // Wait for 5 minutes before showing the reset form and token
-      setTimeout(() => {
-        setShowResetForm(true);
-        setShowResetToken(true);
-        setResetToken('FKU69$eX');
-      }, 5 * 60 * 1000); // 5 minutes in milliseconds
-
-    } catch {
-      addNotification({
-        type: 'error',
-        message: 'Failed to process reset request. Please try again.',
-        duration: 5000,
-      });
+    } catch (err) {
+      setError("Your new password couldn't be saved. The old one still applies.");
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  usePageTitle(isInitialized ? 'Unlock' : 'Create your vault');
+  const handleStartOver = async () => {
+    try {
+      await clearAllData();
+      window.location.replace('/unlock');
+    } catch (err) {
+      setShowStartOver(false);
+      setError('Failed to reset the vault');
+      console.error(err);
+    }
+  };
+
+  usePageTitle(forgot ? 'Forgot password' : isInitialized ? 'Unlock' : 'Create your vault');
 
   // Clem looks away while a password is typed, and peeks when it is revealed.
   let mood: ClemMood = 'open';
@@ -278,6 +220,52 @@ Secure Vault Team
     </div>
   );
 
+  const newPasswordFields = (label: string, autoFocus = true) => (
+    <>
+      <PasswordInput
+        label={label}
+        autoComplete="new-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        autoFocus={autoFocus}
+        required
+        minLength={8}
+        hint={
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1" aria-label="Password requirements">
+            {RULES.map(({ label, test }) => {
+              const met = test(password);
+              return (
+                <li key={label} className={`flex items-center gap-1.5 transition-colors ${met ? 'font-medium text-success' : 'text-base-content/70'}`}>
+                  <span className={`grid h-4 w-4 place-items-center rounded-full border transition ${met ? 'scale-110 border-success bg-success text-success-content' : 'border-base-content/40'}`}>
+                    {met && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
+                  </span>
+                  {label}
+                  <span className="sr-only">{met ? ', met' : ', not met'}</span>
+                </li>
+              );
+            })}
+          </ul>
+        }
+        {...watchField}
+      />
+      <PasswordInput
+        label="Confirm password"
+        autoComplete="new-password"
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
+        required
+        hint={
+          password && confirmPassword ? (
+            <span role="status" className={password === confirmPassword ? 'text-success' : 'text-error'}>
+              {password === confirmPassword ? 'Passwords match' : 'Passwords do not match'}
+            </span>
+          ) : undefined
+        }
+        {...watchField}
+      />
+    </>
+  );
+
   // Hold until storage has answered, so returning users never see setup flash by.
   // `loading` marks our own request: the form must stay mounted for that.
   if (isLoading && !loading) {
@@ -286,22 +274,59 @@ Secure Vault Team
 
   // Render login form
   if (isInitialized && !(step === 3 && loading)) {
-    if (showResetForm) {
-      return frame(
-        'Set a new password',
-        'Create a new secure password for your vault.',
-        <form onSubmit={handleLogin} className="space-y-5">
-          {showResetToken && (
-            <Callout tone="success">
-              <p className="font-semibold">Your reset token</p>
-              <p className="font-mono text-lg">{resetToken}</p>
-            </Callout>
+    if (forgot && canRecover !== null) {
+      const back = (
+        <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={closeForgot} disabled={loading}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to unlock
+        </button>
+      );
+      const startOver = (
+        <>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowStartOver(true)} disabled={loading}>Start over</button>
+          {showStartOver && (
+            <ConfirmModal title="Delete this vault?" confirmLabel="Delete and start over" onConfirm={handleStartOver} onClose={() => setShowStartOver(false)}>
+              Everything in the locked vault is permanently deleted from this device, and you get a new, empty one. A backup file can still be restored into it with the backup's own password.
+            </ConfirmModal>
           )}
-          <PasswordInput label="New password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required {...watchField} />
-          <PasswordInput label="Confirm new password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required {...watchField} />
-          <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading || !password || password !== confirmPassword}>
-            {loading && <Spinner />} Reset password
+        </>
+      );
+      if (!canRecover) {
+        return frame(
+          'No phrase to use',
+          "This vault doesn't have a working recovery phrase, so its password can't be reset.",
+          <div className="space-y-5">
+            <Callout tone="info">
+              Vaults made with an earlier version were given twelve words that never worked. If you remember your password, unlock and make a real phrase in Settings.
+            </Callout>
+            <p className="text-haze">Have a backup file? Start over with an empty vault, then restore the file into it.</p>
+            <div className="flex justify-between">{back}{startOver}</div>
+          </div>
+        );
+      }
+      return frame(
+        'Forgot it? No panic',
+        'Enter your recovery phrase and choose a new master password. Your items stay as they are.',
+        <form onSubmit={handleRecover} className="space-y-5">
+          <div>
+            <label htmlFor="phrase" className="field-label">Recovery phrase</label>
+            <textarea
+              id="phrase"
+              className="field min-h-24 font-mono"
+              placeholder="Twelve words, in order"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={phraseInput}
+              onChange={(e) => setPhraseInput(e.target.value)}
+              autoFocus
+              required
+            />
+          </div>
+          {newPasswordFields('New master password', false)}
+          <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading || !phraseInput.trim() || password !== confirmPassword || !validatePassword(password)}>
+            {loading ? <><Spinner /> Opening your vault…</> : 'Set new password'}
           </button>
+          <div className="flex justify-between">{back}{startOver}</div>
         </form>
       );
     }
@@ -322,7 +347,7 @@ Secure Vault Team
         <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading}>
           {loading ? <><Spinner /> Unlocking…</> : 'Unlock vault'}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={handleForgotPassword} disabled={loading}>
+        <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={openForgot} disabled={loading}>
           Forgot password?
         </button>
       </form>
@@ -334,7 +359,7 @@ Secure Vault Team
     ['Create your vault', 'Save your phrase', 'Ready when you are'][step - 1],
     [
       'Pick one master password. It opens everything, so make it a good one.',
-      'Write these twelve words down and keep them somewhere safe.',
+      'If you forget your password, these twelve words let you set a new one. Write them down in order.',
       'One tap and your vault is ready to use.',
     ][step - 1],
     <>
@@ -351,84 +376,21 @@ Secure Vault Team
 
       {step === 1 && (
         <form onSubmit={handleCreateVault} className="space-y-5">
-          <PasswordInput
-            label="Master password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoFocus
-            required
-            minLength={8}
-            hint={
-              <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1" aria-label="Password requirements">
-                {RULES.map(({ label, test }) => {
-                  const met = test(password);
-                  return (
-                    <li key={label} className={`flex items-center gap-1.5 transition-colors ${met ? 'font-medium text-success' : 'text-base-content/70'}`}>
-                      <span className={`grid h-4 w-4 place-items-center rounded-full border transition ${met ? 'scale-110 border-success bg-success text-success-content' : 'border-base-content/40'}`}>
-                        {met && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
-                      </span>
-                      {label}
-                      <span className="sr-only">{met ? ', met' : ', not met'}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            }
-            {...watchField}
-          />
-          <PasswordInput
-            label="Confirm password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-            hint={
-              password && confirmPassword ? (
-                <span role="status" className={password === confirmPassword ? 'text-success' : 'text-error'}>
-                  {password === confirmPassword ? 'Passwords match' : 'Passwords do not match'}
-                </span>
-              ) : undefined
-            }
-            {...watchField}
-          />
-          <Callout tone="warning">This password cannot be recovered. Make sure you will remember it.</Callout>
-          <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading || !password || password !== confirmPassword || !validatePassword(password)}>
-            {loading ? <><Spinner /> One moment…</> : 'Continue'}
+          {newPasswordFields('Master password')}
+          <Callout tone="warning">Nobody can look this password up for you. If you forget it, only the recovery phrase on the next screen gets you back in.</Callout>
+          <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={!password || password !== confirmPassword || !validatePassword(password)}>
+            Continue
           </button>
         </form>
       )}
 
       {step === 2 && (
         <div className="space-y-5">
-          <ol className="stagger grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Recovery phrase">
-            {recoveryPhrase.split(' ').map((word, i) => (
-              <li key={i} style={{ '--i': i } as React.CSSProperties} className="flex items-baseline gap-2 rounded-lg border border-base-300 bg-base-100 px-3 py-2 font-mono text-sm">
-                <span className="w-4 text-base-content/60">{i + 1}</span>
-                {word}
-              </li>
-            ))}
-          </ol>
-          <p className="hint">A copy is also sent through Web3Forms, the form service this app uses for email.</p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <button
-              type="button"
-              className="btn-quiet flex-1"
-              onClick={() => {
-                navigator.clipboard.writeText(recoveryPhrase);
-                addNotification({
-                  type: 'success',
-                  message: 'Recovery phrase copied to clipboard',
-                  duration: 3000
-                });
-              }}
-            >
-              <Copy className="h-4 w-4" aria-hidden="true" /> Copy phrase
-            </button>
-            <button type="button" className="btn btn-primary flex-1" onClick={handleConfirmRecoveryPhrase}>
-              I've saved it
-            </button>
-          </div>
+          <RecoveryPhrase phrase={recoveryPhrase} />
+          <Callout tone="warning">These words are shown once and sent nowhere. Anyone who has them and this device can open your vault.</Callout>
+          <button type="button" className="btn btn-primary h-14 w-full rounded-full text-base" onClick={handleConfirmRecoveryPhrase}>
+            I've saved it
+          </button>
         </div>
       )}
 
@@ -437,7 +399,7 @@ Secure Vault Team
           <ul className="space-y-3">
             {[
               'Items are encrypted with AES-256-GCM',
-              'Your master password is never sent anywhere',
+              'Your password and recovery phrase are never sent anywhere',
               'Everything works with no internet connection',
             ].map((line) => (
               <li key={line} className="flex items-center gap-3">

@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useCrypto } from '../contexts/CryptoContext';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { clearAllData, getAuditLogs } from '../utils/storage';
+import RecoverySettings from '../components/RecoverySettings';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { Callout, Loader, PageHeader, PanelTitle } from '../components/ui/kit';
 
@@ -77,6 +78,8 @@ const Settings: React.FC = () => {
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
+          <RecoverySettings onChange={loadAuditLogs} />
+
           <section className="panel p-6">
             <PanelTitle>Decoy data</PanelTitle>
             <label htmlFor="chaff" className="field-label flex justify-between">Chaff ratio <span className="font-mono">{chaffRatio}x</span></label>

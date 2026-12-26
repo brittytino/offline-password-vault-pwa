@@ -5,6 +5,10 @@
  * is: only a copy encrypted ("wrapped") with a key derived from the master
  * password is. A wrong password fails to unwrap it, so there is nothing else to
  * store or compare. Backup files use the same construction.
+ *
+ * A second copy, `recovery`, is wrapped the same way with the recovery phrase.
+ * It opens the same key, so a forgotten password can be replaced without
+ * touching a single item. The phrase itself is never stored.
  */
 import {
   arrayBufferToBase64,
@@ -16,7 +20,7 @@ import {
   generateSalt,
   importKey,
 } from './crypto';
-import { commitAll, getData, getKey, getMeta, listData, type Write } from './storage';
+import { commitAll, getData, getKey, getMeta, listData, storeMeta, type Write } from './storage';
 
 /** OWASP's recommended minimum for PBKDF2 with SHA-256. */
 const ITERATIONS = 600_000;
@@ -74,12 +78,14 @@ async function loadVaultKey(rawBase64: string): Promise<CryptoKey> {
 const newRawKey = () => arrayBufferToBase64(window.crypto.getRandomValues(new Uint8Array(32)));
 
 /** Create the key for a new vault. False if this browser already has a vault. */
-export async function createKeyring(password: string): Promise<boolean> {
+export async function createKeyring(password: string, phrase: string): Promise<boolean> {
   if ((await getMeta('authSalt')) !== null) return false;
-  const keyring = await sealWithPassword(newRawKey(), password);
+  const raw = newRawKey();
+  const [keyring, recovery] = await Promise.all([sealWithPassword(raw, password), sealWithPassword(raw, phrase)]);
   return commitAll(
     [
       { store: 'metaStore', key: 'keyring', value: keyring },
+      { store: 'metaStore', key: 'recovery', value: recovery },
       { store: 'metaStore', key: 'vaultInitialized', value: true },
     ],
     { store: 'metaStore', key: 'keyring' }
@@ -93,6 +99,29 @@ export async function unlockKeyring(password: string): Promise<{ key: CryptoKey;
   if (!keyring) return null;
   const raw = await openWithPassword<string>(keyring, password);
   return raw ? { key: await loadVaultKey(raw), upgraded } : null;
+}
+
+/** Whether a forgotten password can be reset. Older vaults have no phrase until one is made in Settings. */
+export async function hasRecoveryPhrase(): Promise<boolean> {
+  return (await getMeta('recovery')) !== null;
+}
+
+/** Set a new master password using the recovery phrase. Null if the phrase is wrong. */
+export async function recoverKeyring(phrase: string, newPassword: string): Promise<CryptoKey | null> {
+  const recovery: Sealed | null = await getMeta('recovery');
+  const raw = recovery && (await openWithPassword<string>(recovery, phrase));
+  if (!raw) return null;
+  await storeMeta('keyring', await sealWithPassword(raw, newPassword));
+  return loadVaultKey(raw);
+}
+
+/** Give the vault a new recovery phrase. The previous one stops working. */
+export async function setRecoveryPhrase(password: string, phrase: string): Promise<boolean> {
+  const keyring: Sealed | null = await getMeta('keyring');
+  const raw = keyring && (await openWithPassword<string>(keyring, password));
+  if (!raw) return false;
+  await storeMeta('recovery', await sealWithPassword(raw, phrase));
+  return true;
 }
 
 /** The key an older vault or backup derived straight from the master password. */

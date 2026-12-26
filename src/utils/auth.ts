@@ -1,4 +1,4 @@
-import { createKeyring, unlockKeyring } from './keyring';
+import { createKeyring, recoverKeyring, setRecoveryPhrase, unlockKeyring } from './keyring';
 import { storeMeta, getMeta, logAuditEvent } from './storage';
 
 // Check if WebAuthn is available
@@ -7,11 +7,11 @@ export function isWebAuthnAvailable(): boolean {
 }
 
 // Set up a new vault
-export async function initializeAuth(password: string): Promise<boolean> {
+export async function initializeAuth(password: string, phrase: string): Promise<boolean> {
   let success = false;
   let error: string | undefined;
   try {
-    success = await createKeyring(password);
+    success = await createKeyring(password, phrase);
     if (!success) error = 'A vault already exists in this browser';
   } catch (err) {
     console.error('Auth initialization failed:', err);
@@ -38,6 +38,29 @@ export async function authenticateWithPassword(password: string): Promise<{ succ
       details: { error: (error as Error).message },
     });
     return { success: false };
+  }
+}
+
+// Replace a forgotten master password, and unlock. Fails if the phrase is wrong.
+export async function resetPassword(phrase: string, newPassword: string): Promise<{ success: boolean; key?: CryptoKey }> {
+  const key = await recoverKeyring(phrase, newPassword);
+  await logAuditEvent({ type: 'PASSWORD_RESET', timestamp: Date.now(), details: { success: key !== null } });
+  return key ? { success: true, key } : { success: false };
+}
+
+// Confirm the master password before showing something sensitive
+export async function checkPassword(password: string): Promise<boolean> {
+  return (await unlockKeyring(password)) !== null;
+}
+
+export async function replaceRecoveryPhrase(password: string, phrase: string): Promise<boolean> {
+  try {
+    const success = await setRecoveryPhrase(password, phrase);
+    await logAuditEvent({ type: 'RECOVERY_PHRASE_CHANGE', timestamp: Date.now(), details: { success } });
+    return success;
+  } catch (error) {
+    console.error('Saving the recovery phrase failed:', error);
+    return false;
   }
 }
 

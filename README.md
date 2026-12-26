@@ -33,6 +33,10 @@ npm run lint
 - `src/components/landing/`: landing page sections. `Stage` moves the 3D mascot between them; each section sets its position with `data-pose`
 - `src/contexts/`, `src/utils/`: auth, crypto, storage and theme
 
+## How the vault is locked
+
+One random key encrypts every item. It is stored only in encrypted form, twice: once locked by the master password and once by the recovery phrase (12 BIP39 words). Resetting a forgotten password uses the phrase to open the key, then locks it with the new password. Losing both means the vault can't be opened. See `src/utils/keyring.ts`.
+
 The app uses client-side routing, so the host must serve `index.html` for unknown paths.
 
 ## License
