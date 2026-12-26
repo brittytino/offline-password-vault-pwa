@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,svg}', 'icon-*.png', '**/*-latin-wght-*.woff2'],
+        globPatterns: ['**/*.{js,css,html,ico,svg}', 'icon-*.png', 'clem/*.webp', '**/*-latin-wght-*.woff2'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -34,8 +34,8 @@ export default defineConfig({
         id: '/',
         start_url: '/unlock',
         display: 'standalone',
-        background_color: '#F5F8F6',
-        theme_color: '#F5F8F6',
+        background_color: '#0B0A10',
+        theme_color: '#0B0A10',
         icons: [
           {
             src: '/icon-192.png',

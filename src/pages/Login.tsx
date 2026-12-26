@@ -4,11 +4,11 @@ import { ArrowLeft, Check, Copy } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { usePageTitle } from '../hooks/usePageTitle';
-import Clem, { type ClemMood } from '../components/brand/Clem';
+import type { ClemMood } from '../components/brand/Clem';
+import Clem3D from '../components/brand/Clem3D';
 import Logo from '../components/brand/Logo';
 import PasswordInput from '../components/ui/PasswordInput';
 import { Callout, Loader, Spinner } from '../components/ui/kit';
-import ThemeToggle from '../components/ui/ThemeToggle';
 import useWeb3Forms from '@web3forms/react';
 
 const RULES = [
@@ -263,26 +263,14 @@ Secure Vault Team
   };
 
   const frame = (title: string, lead: string, children: React.ReactNode) => (
-    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-b from-deep-2 to-deep-3 p-10 text-foam lg:flex">
-        <Link to="/" className="self-start"><Logo /></Link>
-        <div className="flex flex-col items-center">
-          <Clem mood={mood} watch className="w-72 text-foam xl:w-80" label="Clem the clam, guarding your vault" />
-        </div>
-        <p className="max-w-sm text-mist">
-          Vault items are encrypted with AES-256-GCM and stored in this browser, on this device.
-        </p>
-      </div>
-
-      <main className="flex flex-col px-5 pb-10 pt-4 sm:px-10">
-        <div className="flex items-center justify-between lg:justify-end">
-          <Link to="/" className="lg:hidden"><Logo /></Link>
-          <ThemeToggle className="-mr-2" />
-        </div>
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-          <Clem mood={mood} className="mb-4 w-28 lg:hidden" />
-          <h1 className="text-4xl font-bold tracking-tight">{title}</h1>
-          <p className="mb-7 mt-2 text-base-content/70">{lead}</p>
+    <div data-theme="dark" className="relative grid min-h-dvh grid-rows-[auto_auto_1fr] overflow-hidden bg-night text-moon lg:grid-cols-[1.15fr_1fr] lg:grid-rows-[auto_1fr]">
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-40 h-[95vmin] w-[120vmin] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(98_70_234/.5),transparent)] lg:left-[27%] lg:top-1/2" />
+      <Link to="/" className="relative z-10 justify-self-start p-5 sm:p-8 lg:col-span-2"><Logo /></Link>
+      <Clem3D mood={mood} className="relative -my-4 h-56 lg:mb-8 lg:mt-[-4rem] lg:h-auto" label="Clem the clam, guarding your vault" />
+      <main className="relative z-10 flex flex-col px-5 pb-10 sm:px-10 lg:pb-24">
+        <div key={title} className="fade-in mx-auto flex w-full max-w-md flex-1 flex-col lg:justify-center">
+          <h1 className="text-5xl font-medium leading-none tracking-[-.045em] sm:text-6xl">{title}</h1>
+          <p className="mb-8 mt-4 text-lg text-haze">{lead}</p>
           {error && <Callout tone="error" className="mb-5">{error}</Callout>}
           {children}
         </div>
@@ -293,7 +281,7 @@ Secure Vault Team
   // Hold until storage has answered, so returning users never see setup flash by.
   // `loading` marks our own request: the form must stay mounted for that.
   if (isLoading && !loading) {
-    return <Loader label="Opening up…" className="min-h-dvh justify-center" />;
+    return <div data-theme="dark" className="bg-night"><Loader label="Opening up…" className="min-h-dvh justify-center" /></div>;
   }
 
   // Render login form
@@ -311,7 +299,7 @@ Secure Vault Team
           )}
           <PasswordInput label="New password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required {...watchField} />
           <PasswordInput label="Confirm new password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required {...watchField} />
-          <button type="submit" className="btn btn-primary w-full" disabled={loading || !password || password !== confirmPassword}>
+          <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading || !password || password !== confirmPassword}>
             {loading && <Spinner />} Reset password
           </button>
         </form>
@@ -331,7 +319,7 @@ Secure Vault Team
           required
           {...watchField}
         />
-        <button type="submit" className="btn btn-primary w-full" disabled={loading}>
+        <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading}>
           {loading ? <><Spinner /> Unlocking…</> : 'Unlock vault'}
         </button>
         <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={handleForgotPassword} disabled={loading}>
@@ -354,7 +342,7 @@ Secure Vault Team
         {STEPS.map((label, i) => (
           <li key={label} aria-current={step === i + 1 ? 'step' : undefined} className={`text-sm font-medium ${step >= i + 1 ? '' : 'text-base-content/70'}`}>
             <span className="mb-2 block h-1.5 overflow-hidden rounded-full bg-base-300">
-              <span className={`block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-out ${step >= i + 1 ? '' : 'scale-x-0'}`} />
+              <span className={`block h-full origin-left rounded-full bg-shell transition-transform duration-500 ease-out ${step >= i + 1 ? '' : 'scale-x-0'}`} />
             </span>
             {label}
           </li>
@@ -405,7 +393,7 @@ Secure Vault Team
             {...watchField}
           />
           <Callout tone="warning">This password cannot be recovered. Make sure you will remember it.</Callout>
-          <button type="submit" className="btn btn-primary w-full" disabled={loading || !password || password !== confirmPassword || !validatePassword(password)}>
+          <button type="submit" className="btn btn-primary h-14 w-full rounded-full text-base" disabled={loading || !password || password !== confirmPassword || !validatePassword(password)}>
             {loading ? <><Spinner /> One moment…</> : 'Continue'}
           </button>
         </form>
@@ -460,7 +448,7 @@ Secure Vault Team
               </li>
             ))}
           </ul>
-          <button type="button" className="btn btn-primary w-full" onClick={handleFinalizeVaultCreation} disabled={loading}>
+          <button type="button" className="btn btn-primary h-14 w-full rounded-full text-base" onClick={handleFinalizeVaultCreation} disabled={loading}>
             {loading ? <><Spinner /> Creating…</> : 'Create my vault'}
           </button>
         </div>

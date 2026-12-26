@@ -297,17 +297,17 @@ const SecurityAnalyzer: React.FC = () => {
         <div className="panel"><Loader label="Clem is looking everything over…" className="py-24" /></div>
       ) : (
         <>
-          <section className="panel mb-6 flex flex-col items-center gap-6 p-6 sm:flex-row sm:p-8">
-            <ScoreRing score={overallScore} />
+          <section data-theme="dark" className="stage mb-6 flex flex-col items-center gap-8 p-6 sm:flex-row sm:p-10">
+            <ScoreRing score={overallScore} className="w-40 text-xl" />
             <div className="flex-1 text-center sm:text-left">
-              <h2 className="text-3xl font-bold">{verdict}</h2>
-              <p className="mt-1 text-base-content/70">
+              <h2 className="text-5xl font-medium tracking-[-.04em]">{verdict}</h2>
+              <p className="mt-2 text-lg text-haze">
                 {open.length === 0
                   ? 'All eight checks passed.'
                   : `${open.length} ${open.length === 1 ? 'thing needs' : 'things need'} your attention.`}
               </p>
             </div>
-            <Clem mood={overallScore >= 80 ? 'happy' : overallScore >= 60 ? 'open' : 'worried'} watch className="hidden w-32 sm:block" />
+            <Clem mood={overallScore >= 80 ? 'happy' : overallScore >= 60 ? 'open' : 'worried'} watch className="hidden w-48 sm:block" />
           </section>
 
           <section className="panel">
@@ -342,7 +342,7 @@ const SecurityAnalyzer: React.FC = () => {
 
       <section className="panel mt-6 p-6">
         <PanelTitle>Keep it that way</PanelTitle>
-        <ul className="grid list-disc gap-x-10 gap-y-2 pl-5 text-base-content/80 marker:text-secondary md:grid-cols-2">
+        <ul className="grid list-disc gap-x-10 gap-y-2 pl-5 text-base-content/80 marker:text-accent md:grid-cols-2">
           <li>Use a unique password for each account.</li>
           <li>Aim for at least 12 characters.</li>
           <li>Change sensitive passwords every 90 days.</li>

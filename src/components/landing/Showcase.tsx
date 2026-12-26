@@ -1,84 +1,66 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { m, useReducedMotion, useScroll, useTransform } from 'framer-motion';
-import { useTheme } from '../../contexts/ThemeContext';
-import { Reveal } from './motion';
+import Aos from '../Aos';
+import { pose } from './stage';
 
 const VIEWS = [
-  { id: 'vault', label: 'Vault', note: 'Passwords, cards and everything else in one searchable list.' },
-  { id: 'notes', label: 'Notes', note: 'Longer secrets, with tags so you can find them again.' },
-  { id: 'generator', label: 'Generator', note: 'Up to 64 random characters, scored as you go.' },
-  { id: 'security', label: 'Security check', note: 'Finds weak, reused and ageing passwords.' },
+  { id: 'dashboard', label: 'Everything at a glance', note: 'What you have, how healthy it is, and what to do next.' },
+  { id: 'vault', label: 'One searchable list', note: 'Passwords and cards, copied in a click.' },
+  { id: 'generator', label: 'Passwords that hold up', note: 'Up to 64 random characters, scored as you go.' },
+  { id: 'security', label: 'An honest check-up', note: 'Finds the weak, the reused and the overdue.' },
 ];
 
-/** Screenshots of the running app, in whichever theme the visitor is using. */
+const Shot: React.FC<{ view: (typeof VIEWS)[number] }> = ({ view }) => (
+  <figure className="w-[84vw] shrink-0 snap-center sm:w-[70vw] lg:w-[min(64vw,98vh)]">
+    <div className="overflow-hidden rounded-2xl border border-night-line bg-night-2 shadow-[0_40px_120px_-30px_rgb(98_70_234/.5)] lg:rounded-3xl">
+      <picture>
+        <source media="(max-width: 639px)" srcSet={`/shots/${view.id}-dark-sm.webp`} />
+        <img src={`/shots/${view.id}-dark.webp`} alt={`SecureVault ${view.id} screen with example data`} width={1280} height={800} loading="lazy" decoding="async" className="aspect-[4/5] w-full object-cover object-top sm:aspect-[8/5]" />
+      </picture>
+    </div>
+    <figcaption className="mt-5 flex flex-col gap-x-4 sm:flex-row sm:items-baseline">
+      <span className="text-xl font-medium">{view.label}</span>
+      <span className="text-haze">{view.note}</span>
+    </figcaption>
+  </figure>
+);
+
+/** Screenshots of the running app. Scrolling down slides them sideways. */
 const Showcase: React.FC = () => {
-  const { theme } = useTheme();
   const reduced = useReducedMotion();
-  const [active, setActive] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'center center'] });
-  const rotateX = useTransform(scrollYProgress, [0, 1], [reduced ? 0 : 16, 0]);
-  const scale = useTransform(scrollYProgress, [0, 1], [reduced ? 1 : 0.92, 1]);
+  const ref = useRef<HTMLElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const [travel, setTravel] = useState(0);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const x = useTransform(scrollYProgress, [0.04, 0.96], [0, -travel]);
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const next = (active + step + VIEWS.length) % VIEWS.length;
-    setActive(next);
-    document.getElementById(`tab-${VIEWS[next].id}`)?.focus();
-  };
+  useEffect(() => {
+    const el = track.current!;
+    const fit = new ResizeObserver(() => setTravel(Math.max(0, el.scrollWidth - window.innerWidth)));
+    fit.observe(el);
+    return () => fit.disconnect();
+  }, []);
 
+  const heading = <Aos effect="blur" className="wrap"><h2 className="h-section">A quiet place for loud secrets.</h2></Aos>;
+  const offstage = pose([1.2, -0.1, 0.5, -0.8, 0], [0, -1.3, 0.4, 0, 0], 'peek');
+
+  if (reduced) {
+    return (
+      <section id="app" {...offstage} className="py-24">
+        {heading}
+        <div ref={track} tabIndex={0} role="group" aria-label="App screenshots" className="mt-10 flex snap-x gap-6 overflow-x-auto px-5 pb-6 sm:px-10">
+          {VIEWS.map((view) => <Shot key={view.id} view={view} />)}
+        </div>
+      </section>
+    );
+  }
   return (
-    <section id="app" className="bg-water-1 pb-24 pt-20  lg:pb-32 lg:pt-28">
-      <div className="wrap">
-        <Reveal className="mb-10 max-w-2xl">
-          <h2 className="h-section">A quiet place for loud secrets.</h2>
-        </Reveal>
-
-        <div role="tablist" aria-label="App screens" onKeyDown={onKeyDown} className="-mx-5 mb-6 flex gap-1 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0">
-          {VIEWS.map((view, i) => (
-            <button
-              key={view.id}
-              id={`tab-${view.id}`}
-              type="button"
-              role="tab"
-              aria-selected={i === active}
-              aria-controls="app-screen"
-              tabIndex={i === active ? 0 : -1}
-              onClick={() => setActive(i)}
-              className={`shrink-0 rounded-xl px-4 py-2.5 font-semibold transition-colors duration-200 ${
-                i === active ? 'bg-neutral text-neutral-content' : 'text-base-content/80 hover:bg-base-100/70'
-              }`}
-            >
-              {view.label}
-            </button>
-          ))}
-        </div>
-
-        <div ref={ref} style={{ perspective: 1400 }}>
-          <m.div
-            id="app-screen"
-            role="tabpanel"
-            aria-labelledby={`tab-${VIEWS[active].id}`}
-            style={{ rotateX, scale, transformOrigin: '50% 100%' }}
-            className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-base-300 bg-base-200 shadow-lift sm:aspect-[8/5] sm:rounded-3xl"
-          >
-            <picture key={`${VIEWS[active].id}-${theme}`}>
-              <source media="(max-width: 639px)" srcSet={`/shots/${VIEWS[active].id}-${theme}-sm.webp`} />
-              <img
-                src={`/shots/${VIEWS[active].id}-${theme}.webp`}
-                alt={`SecureVault ${VIEWS[active].label.toLowerCase()} screen with example data`}
-                width={1280}
-                height={800}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full animate-[fade_.35s_ease-out] object-cover object-top"
-              />
-            </picture>
-          </m.div>
-        </div>
-        <p className="mt-6 text-lg text-base-content/80" aria-live="polite">{VIEWS[active].note}</p>
+    <section ref={ref} id="app" {...offstage} className="relative h-[380vh]">
+      <div className="sticky top-0 z-20 flex h-svh flex-col justify-center gap-6 overflow-hidden pt-20 lg:gap-9">
+        {heading}
+        <m.div ref={track} style={{ x }} className="flex w-max gap-6 px-5 sm:px-10 lg:gap-10 xl:px-[max(2.5rem,calc((100vw-80rem)/2+2.5rem))]">
+          {VIEWS.map((view) => <Shot key={view.id} view={view} />)}
+        </m.div>
       </div>
     </section>
   );

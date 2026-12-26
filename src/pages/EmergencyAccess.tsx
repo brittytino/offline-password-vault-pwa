@@ -151,7 +151,7 @@ Secure Vault Team
           <ul className="divide-y divide-base-300">
             {contacts.map((contact) => (
               <li key={contact.id} className="flex animate-enter items-start gap-4 py-4 sm:items-center">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary font-display text-lg font-bold text-secondary-content" aria-hidden="true">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary font-display text-lg font-semibold text-secondary-content" aria-hidden="true">
                   {contact.name.charAt(0).toUpperCase()}
                 </span>
                 <div className="grid min-w-0 flex-1 gap-1 sm:grid-cols-2 sm:items-center">

@@ -2,9 +2,11 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Download, FileText, Key, Lock, Plus } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
+import Clem3D from '../components/brand/Clem3D';
+import { measureStrength } from '../utils/password';
 import { usePageTitle } from '../hooks/usePageTitle';
 import ItemIcon, { ITEM_LABELS } from '../components/ui/ItemIcon';
-import { Callout, EmptyState, Loader, PageHeader, PanelTitle } from '../components/ui/kit';
+import { Callout, EmptyState, Loader, PanelTitle } from '../components/ui/kit';
 
 const ACTIONS = [
   { to: '/password-generator', label: 'Generate a password', icon: Lock },
@@ -21,35 +23,50 @@ const Dashboard: React.FC = () => {
     refreshItems();
   }, [refreshItems]);
 
-  const passwords = items.filter((item) => item.type === 'password').length;
+  const passwords = items.filter((item) => item.type === 'password');
   const notes = items.filter((item) => item.type === 'note').length;
   const stats = [
-    { label: 'Passwords', value: passwords, to: '/vault' },
+    { label: 'Passwords', value: passwords.length, to: '/vault' },
     { label: 'Notes', value: notes, to: '/secure-notes' },
-    { label: 'Cards and other', value: items.length - passwords - notes, to: '/vault' },
+    { label: 'Cards and other', value: items.length - passwords.length - notes, to: '/vault' },
   ];
+
+  // Same threshold as the generator's own warning.
+  const weak = passwords.filter((item) => item.data?.password && measureStrength(item.data.password) < 60).length;
 
   // Get recent items (last 5)
   const recentItems = items.slice(0, 5);
 
   return (
     <div className="fade-in">
-      <PageHeader title="Dashboard" lead="Everything you've tucked away, on this device.">
-        <Link to="/vault" className="btn btn-primary"><Plus className="h-5 w-5" aria-hidden="true" /> Add item</Link>
-      </PageHeader>
-
       {error && <Callout tone="error" className="mb-6">{error}</Callout>}
 
-      <div className="panel mb-6 grid grid-cols-3 divide-x divide-base-300">
-        {stats.map((stat) => (
-          <Link key={stat.label} to={stat.to} className="row-link flex flex-col-reverse justify-end px-4 py-5 first:rounded-l-box last:rounded-r-box sm:px-7 sm:py-6">
-            <span className="mt-1 text-sm text-base-content/70 sm:text-base">{stat.label}</span>
-            <span className="font-display text-4xl font-bold tabular-nums sm:text-5xl">{stat.value}</span>
+      <section className="stage mb-4 grid lg:min-h-[24rem] lg:grid-cols-[1.25fr_1fr]">
+        <div className="relative z-10 flex flex-col justify-between gap-10 p-6 sm:p-10">
+          <div>
+            <h1 className="text-lg font-medium text-haze">Dashboard</h1>
+            <p className="mt-3 max-w-lg font-display text-[clamp(2.5rem,5vw,4.25rem)] font-medium leading-[.98] tracking-[-.045em]">
+              {items.length === 0 ? 'Clem is ready for your first secret.' : `${items.length} ${items.length === 1 ? 'secret' : 'secrets'}, safe and sound.`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link to="/vault" className="cta-light cta"><Plus className="h-5 w-5" aria-hidden="true" /> Add item</Link>
+            <Link to="/security-analyzer" className="cta-line cta">{weak > 0 ? `Fix ${weak} weak ${weak === 1 ? 'password' : 'passwords'}` : 'Run a security check'}</Link>
+          </div>
+        </div>
+        <Clem3D mood={isLoading && items.length === 0 ? 'loading' : weak > 0 ? 'open' : 'happy'} className="h-60 lg:h-auto" />
+      </section>
+
+      <div className="stagger mb-4 grid grid-cols-3 gap-2 sm:gap-4">
+        {stats.map((stat, i) => (
+          <Link key={stat.label} to={stat.to} style={{ '--i': i } as React.CSSProperties} className="tile flex flex-col-reverse justify-end p-4 sm:p-6">
+            <span className="mt-2 text-sm text-base-content/70 sm:text-base">{stat.label}</span>
+            <span className="font-display text-5xl font-medium leading-none tabular-nums tracking-[-.05em] sm:text-7xl">{stat.value}</span>
           </Link>
         ))}
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
         <section className="panel p-6">
           <PanelTitle>Recently updated</PanelTitle>
           {isLoading && items.length === 0 ? (
@@ -82,7 +99,7 @@ const Dashboard: React.FC = () => {
             {ACTIONS.map(({ to, label, icon: Icon }) => (
               <li key={to}>
                 <Link to={to} className="row-link group flex items-center gap-3 rounded-xl px-3 py-3 font-medium">
-                  <Icon className="h-[18px] w-[18px] text-primary" aria-hidden="true" />
+                  <Icon className="h-[18px] w-[18px] text-accent" aria-hidden="true" />
                   <span className="flex-1">{label}</span>
                   <ArrowRight className="h-4 w-4 text-base-content/50 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </Link>

@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>SecureVault: the offline password vault that keeps its mouth shut</title>
     <meta name="description" content="An offline vault for passwords, notes and cards. Encrypted with AES-256-GCM in your browser and stored on your own device. No account needed." />
-    <meta name="theme-color" content="#F5F8F6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0A1714" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F7F6FA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0A10" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta property="og:type" content="website" />
@@ -30,7 +30,7 @@
     <script>
       // Set the theme before first paint so dark-mode visitors get no white flash.
       try {
-        document.documentElement.dataset.theme =
+        document.documentElement.dataset.theme = location.pathname === '/' ? 'dark' :
           localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       } catch (e) {}
     </script>

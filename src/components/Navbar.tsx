@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle, Database, Download, FileText, Key, Lock, LogOut, Menu, UserCircle, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -29,11 +29,24 @@ const GROUPS = [
 
 const NavLinks: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { pathname } = useLocation();
+  const list = useRef<HTMLDivElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+
+  // One highlight that glides to the current page.
+  useLayoutEffect(() => {
+    const current = list.current!.querySelector<HTMLElement>('[aria-current]');
+    marker.current!.style.opacity = current ? '1' : '0';
+    if (!current) return;
+    marker.current!.style.height = `${current.offsetHeight}px`;
+    marker.current!.style.transform = `translateY(${current.offsetTop}px)`;
+  }, [pathname]);
+
   return (
-    <>
+    <div ref={list} className="relative space-y-7">
+      <span ref={marker} aria-hidden="true" className="absolute inset-x-0 top-0 rounded-2xl bg-primary transition duration-500 ease-out" />
       {GROUPS.map((group) => (
         <div key={group.title}>
-          <h2 className="mb-2 px-3 font-sans text-sm font-medium text-base-content/60">{group.title}</h2>
+          <h2 className="mb-2 px-3.5 font-sans text-sm font-medium text-base-content/60">{group.title}</h2>
           <ul className="space-y-0.5">
             {group.links.map(({ to, label, icon: Icon }) => {
               const active = pathname === to;
@@ -43,8 +56,8 @@ const NavLinks: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
                     to={to}
                     onClick={onNavigate}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition-colors ${
-                      active ? 'bg-primary text-primary-content' : 'text-base-content/80 hover:bg-base-300/60 hover:text-base-content'
+                    className={`relative flex items-center gap-3 rounded-2xl px-3.5 py-2.5 font-medium transition-colors duration-300 ${
+                      active ? 'text-primary-content' : 'text-base-content/75 hover:text-base-content'
                     }`}
                   >
                     <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -56,7 +69,7 @@ const NavLinks: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
           </ul>
         </div>
       ))}
-    </>
+    </div>
   );
 };
 
@@ -68,13 +81,13 @@ const Navbar: React.FC = () => {
   const inMenu = GROUPS[1].links.some((link) => link.to === pathname);
 
   const tab = (active: boolean) =>
-    `flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors ${active ? 'text-primary' : 'text-base-content/70'}`;
+    `flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors ${active ? 'text-accent' : 'text-base-content/70'}`;
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-base-300 bg-base-100 px-4 py-5 lg:flex">
-        <Link to="/dashboard" className="mb-8 px-2"><Logo /></Link>
-        <nav aria-label="App" className="flex-1 space-y-7 overflow-y-auto">
+      <aside className="panel sticky top-4 my-4 ml-4 hidden h-[calc(100dvh-2rem)] w-64 shrink-0 flex-col p-4 lg:flex">
+        <Link to="/dashboard" className="mb-8 px-2.5 pt-1.5"><Logo /></Link>
+        <nav aria-label="App" className="-mx-1 flex-1 overflow-y-auto px-1">
           <NavLinks />
         </nav>
         <div className="flex items-center justify-between border-t border-base-300 pt-4">
@@ -90,7 +103,7 @@ const Navbar: React.FC = () => {
         <ThemeToggle className="-mr-3" />
       </header>
 
-      <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100 pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="App" className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 rounded-3xl border border-base-300 bg-base-100 shadow-lift lg:hidden">
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {GROUPS[0].links.map(({ to, label, icon: Icon }) => (
             <li key={to}>

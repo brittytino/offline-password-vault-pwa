@@ -1,9 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
-import '@fontsource-variable/gabarito';
-import '@fontsource-variable/figtree';
-import '@fontsource-variable/spline-sans-mono';
+import '@fontsource-variable/host-grotesk';
+import '@fontsource-variable/geist-mono';
 import './index.css';
 
 // Register service worker only if not in StackBlitz environment, and only in

@@ -163,15 +163,15 @@ const DataBackup: React.FC = () => {
       <PageHeader title="Backup & restore" lead="Your vault lives only on this device, so keep a spare." />
 
       <div className="grid gap-6 md:grid-cols-2">
-        <section className="panel flex flex-col p-6 sm:p-7">
-          <Download className="mb-4 h-7 w-7 text-primary" aria-hidden="true" />
-          <h2 className="text-2xl font-bold">Make a backup</h2>
+        <section className="tile flex flex-col p-6 sm:p-8">
+          <Download className="mb-4 h-7 w-7 text-accent" aria-hidden="true" />
+          <h2 className="text-3xl font-medium tracking-tight">Make a backup</h2>
           <p className="mb-6 mt-2 text-base-content/75">Download everything as one file, encrypted with a password you choose. Once a month is a good rhythm, and two places are better than one.</p>
           <button type="button" className="btn btn-primary mt-auto self-start" onClick={() => setShowExportModal(true)}>Create backup</button>
         </section>
-        <section className="panel flex flex-col p-6 sm:p-7">
-          <Upload className="mb-4 h-7 w-7 text-primary" aria-hidden="true" />
-          <h2 className="text-2xl font-bold">Restore a backup</h2>
+        <section className="tile flex flex-col p-6 sm:p-8">
+          <Upload className="mb-4 h-7 w-7 text-accent" aria-hidden="true" />
+          <h2 className="text-3xl font-medium tracking-tight">Restore a backup</h2>
           <p className="mb-6 mt-2 text-base-content/75">Works in any vault, including a brand new one on another device. Items are added or updated, and nothing already here is deleted.</p>
           <button type="button" className="btn-quiet mt-auto self-start" onClick={() => { setImportError(null); setShowImportModal(true); }}>Restore from file</button>
         </section>

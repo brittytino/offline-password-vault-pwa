@@ -61,7 +61,7 @@ const Modal: React.FC<ModalProps> = ({ title, onClose, children, actions, wide, 
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex animate-[fade_.2s_ease-out] items-end justify-center bg-deep-3/60 sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex animate-[fade_.2s_ease-out] items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-6"
       onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
     >
       <div
@@ -70,12 +70,12 @@ const Modal: React.FC<ModalProps> = ({ title, onClose, children, actions, wide, 
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[92dvh] w-full animate-enter flex-col rounded-t-3xl bg-base-100 shadow-lift outline-none sm:rounded-3xl ${
+        className={`flex max-h-[92dvh] w-full animate-enter flex-col rounded-t-3xl bg-base-100 shadow-lift outline-none sm:rounded-[1.75rem] sm:border sm:border-base-300 ${
           wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'
         }`}
       >
         <header className="flex items-center justify-between gap-4 px-6 pb-2 pt-5">
-          <h2 id={titleId} className="text-xl font-bold">{title}</h2>
+          <h2 id={titleId} className="text-2xl font-medium tracking-tight">{title}</h2>
           <button type="button" className="btn btn-circle btn-ghost btn-sm -mr-2" onClick={onClose} disabled={busy} aria-label="Close">
             <X className="h-4 w-4" />
           </button>

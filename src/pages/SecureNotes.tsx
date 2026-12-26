@@ -215,10 +215,10 @@ const SecureNotes: React.FC = () => {
       {formData.tags.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Tags">
           {formData.tags.map((tag) => (
-            <li key={tag} className="flex animate-enter items-center gap-1 rounded-lg bg-secondary/25 px-2.5 py-1 text-sm font-medium">
+            <li key={tag} className="flex animate-enter items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 text-sm font-medium">
               {tag}
               {!readOnly && (
-                <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`} className="-mr-1 rounded p-1 hover:bg-secondary/40">
+                <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`} className="-mr-1 rounded p-1 hover:bg-accent/20">
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -251,15 +251,15 @@ const SecureNotes: React.FC = () => {
             <li key={note.id} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
               <button
                 type="button"
-                className="panel flex h-full w-full flex-col items-start p-5 text-left transition duration-200 ease-out hover:-translate-y-1 hover:shadow-lift"
+                className="tile flex h-full min-h-52 w-full flex-col items-start p-6 text-left"
                 onClick={() => openViewModal(note)}
               >
-                <h2 className="text-lg font-bold">{note.name}</h2>
-                <p className="mt-1.5 line-clamp-3 text-base-content/75">{noteText(note.data) || 'No content'}</p>
+                <h2 className="text-xl font-medium tracking-tight">{note.name}</h2>
+                <p className="mt-1.5 line-clamp-4 text-base-content/75">{noteText(note.data) || 'No content'}</p>
                 {note.data.tags?.length > 0 && (
                   <span className="mt-3 flex flex-wrap gap-1.5">
                     {note.data.tags.map((tag: string) => (
-                      <span key={tag} className="rounded-md bg-secondary/25 px-2 py-0.5 text-sm font-medium">{tag}</span>
+                      <span key={tag} className="rounded-full bg-accent/10 text-accent px-2 py-0.5 text-sm font-medium">{tag}</span>
                     ))}
                   </span>
                 )}

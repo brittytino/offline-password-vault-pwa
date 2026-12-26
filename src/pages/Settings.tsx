@@ -80,7 +80,7 @@ const Settings: React.FC = () => {
           <section className="panel p-6">
             <PanelTitle>Decoy data</PanelTitle>
             <label htmlFor="chaff" className="field-label flex justify-between">Chaff ratio <span className="font-mono">{chaffRatio}x</span></label>
-            <input id="chaff" type="range" min="1" max="10" value={chaffRatio} onChange={(e) => setChaffRatio(parseInt(e.target.value))} className="range range-primary" step="1" />
+            <input id="chaff" type="range" min="1" max="10" value={chaffRatio} onChange={(e) => setChaffRatio(parseInt(e.target.value))} className="range range-accent" step="1" />
             <p className="hint mt-2">Higher values add more decoy data and use more storage.</p>
           </section>
 
@@ -91,7 +91,7 @@ const Settings: React.FC = () => {
           </section>
 
           <section className="rounded-box border border-error/40 p-6">
-            <h2 className="text-lg font-bold">Reset vault</h2>
+            <h2 className="text-lg font-semibold">Reset vault</h2>
             <p className="mb-4 mt-1 text-base-content/75">Deletes every item, your master password and the audit log from this device.</p>
             <button type="button" className="btn btn-error" onClick={() => setShowResetModal(true)}><Trash2 className="h-5 w-5" aria-hidden="true" /> Reset vault</button>
           </section>

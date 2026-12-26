@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronRight, Copy, Edit, Plus, Trash2 } from 'lucide-react';
+import { Copy, Edit, Plus, Trash2 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -8,7 +8,7 @@ import ItemIcon, { ITEM_LABELS } from '../components/ui/ItemIcon';
 import Modal from '../components/ui/Modal';
 import PasswordInput from '../components/ui/PasswordInput';
 import SearchField from '../components/ui/SearchField';
-import { Callout, EmptyState, Loader, PageHeader, Spinner } from '../components/ui/kit';
+import { Callout, EmptyState, Loader, PageHeader, Segments, Spinner } from '../components/ui/kit';
 
 type ItemType = 'password' | 'note' | 'card' | 'other';
 
@@ -21,6 +21,7 @@ interface FormData {
 const VaultManager: React.FC = () => {
   const { items, isLoading, error, createItem, updateItem, deleteItem, refreshItems } = useData();
   const { addNotification } = useNotification();
+  const [filter, setFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -45,8 +46,9 @@ const VaultManager: React.FC = () => {
   // Filter items based on search term
   const filteredItems = items.filter(
     (item) =>
-      item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.type.toLowerCase().includes(searchTerm.toLowerCase())
+      (filter === 'all' || item.type === filter) &&
+      (item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.type.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const resetForm = () => {
@@ -217,6 +219,26 @@ const VaultManager: React.FC = () => {
     return { content: '' };
   };
 
+  const segments = [
+    { id: 'all', label: 'All', count: items.length },
+    ...[['password', 'Passwords'], ['card', 'Cards'], ['note', 'Notes'], ['other', 'Other']]
+      .map(([id, label]) => ({ id, label, count: items.filter((item) => item.type === id).length }))
+      .filter(({ id, count }) => count > 0 || id === filter),
+  ];
+
+  /** The one thing people open an item for, one click away. */
+  const quickCopy = (item: (typeof items)[number]): [string, string] | null => {
+    if (item.type === 'password' && item.data?.password) return ['password', item.data.password];
+    if (item.type === 'card' && item.data?.cardNumber) return ['card number', item.data.cardNumber];
+    return null;
+  };
+
+  const subtitle = (item: (typeof items)[number]) => {
+    if (item.type === 'password' && item.data?.username) return item.data.username;
+    if (item.type === 'card' && item.data?.cardNumber) return `•••• ${String(item.data.cardNumber).replace(/\s/g, '').slice(-4)}`;
+    return ITEM_LABELS[item.type] ?? item.type;
+  };
+
   const openAddModal = () => {
     resetForm();
     setShowAddModal(true);
@@ -233,34 +255,47 @@ const VaultManager: React.FC = () => {
 
       {error && <Callout tone="error" className="mb-6">{error}</Callout>}
 
+      {items.length > 0 && <Segments label="Filter by type" options={segments} value={filter} onChange={setFilter} />}
+
+      {filteredItems.length > 0 ? (
+        <ul key={filter} className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {filteredItems.map((item, i) => {
+            const copy = quickCopy(item);
+            return (
+              <li key={item.id} className="tile group relative" style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
+                <button type="button" className="flex h-full w-full flex-col items-start rounded-box p-5 text-left" onClick={() => openViewModal(item)}>
+                  <span className="mb-8"><ItemIcon type={item.type} /></span>
+                  <span className="block w-full truncate text-xl font-medium tracking-tight">{item.name}</span>
+                  <span className="flex w-full items-baseline justify-between gap-3 text-base-content/70">
+                    <span className="truncate">{subtitle(item)}</span>
+                    <time className="shrink-0 text-sm">{new Date(item.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time>
+                  </span>
+                </button>
+                {copy && (
+                  <button
+                    type="button"
+                    className="btn btn-circle btn-ghost btn-sm absolute right-4 top-5 h-10 w-10 transition-opacity duration-200 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
+                    aria-label={`Copy ${copy[0]} for ${item.name}`}
+                    onClick={() => copyToClipboard(copy[1])}
+                  >
+                    <Copy className="h-[18px] w-[18px]" />
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
       <div className="panel">
         {isLoading && items.length === 0 ? (
           <Loader label="Unlocking your items…" />
-        ) : filteredItems.length > 0 ? (
-          <ul className="stagger divide-y divide-base-300">
-            {filteredItems.map((item, i) => (
-              <li key={item.id} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
-                <button
-                  type="button"
-                  className="row-link group flex w-full items-center gap-4 px-5 py-4 text-left"
-                  onClick={() => openViewModal(item)}
-                >
-                  <ItemIcon type={item.type} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{item.name}</span>
-                    <span className="block truncate text-sm text-base-content/70">
-                      {(item.type === 'password' && item.data?.username) || (ITEM_LABELS[item.type] ?? item.type)}
-                    </span>
-                  </span>
-                  <time className="hidden text-sm text-base-content/70 sm:block">{new Date(item.updatedAt).toLocaleDateString()}</time>
-                  <ChevronRight className="h-4 w-4 text-base-content/50 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
         ) : searchTerm ? (
           <EmptyState title="Nothing by that name" mood="worried" action={<button type="button" className="btn-quiet" onClick={() => setSearchTerm('')}>Clear search</button>}>
             Clem looked everywhere. No item matches “{searchTerm}”.
+          </EmptyState>
+        ) : items.length > 0 ? (
+          <EmptyState title="None of those yet" action={<button type="button" className="btn-quiet" onClick={() => setFilter('all')}>Show everything</button>}>
+            Nothing of this type is left in your vault.
           </EmptyState>
         ) : (
           <EmptyState title="Feed Clem a secret" action={<button type="button" className="btn btn-primary" onClick={openAddModal}>Add your first item</button>}>
@@ -268,6 +303,7 @@ const VaultManager: React.FC = () => {
           </EmptyState>
         )}
       </div>
+      )}
 
       {showAddModal && (
         <Modal

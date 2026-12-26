@@ -27,7 +27,7 @@ const OfflineAlert: React.FC = () => {
   }
 
   return (
-    <div role="status" className="relative z-50 bg-deep px-4 py-2 text-center text-sm font-medium text-foam">
+    <div role="status" className="relative z-50 bg-shell-dark px-4 py-2 text-center text-sm font-medium text-white">
       <div className="flex items-center justify-center gap-2">
         <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>You're offline. Your vault still works.</span>

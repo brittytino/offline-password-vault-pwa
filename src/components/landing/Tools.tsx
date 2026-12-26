@@ -4,16 +4,20 @@ import { createPassword, measureStrength } from '../../utils/password';
 import Clem from '../brand/Clem';
 import ScoreRing from '../ui/ScoreRing';
 import StrengthMeter from '../ui/StrengthMeter';
-import { Reveal } from './motion';
+import Aos, { type AosEffect } from '../Aos';
+import { Spot } from '../ui/kit';
+import { pose } from './stage';
 
-const Tool: React.FC<{ title: string; text: string; className?: string; order?: number; children: React.ReactNode }> = ({ title, text, className = '', order, children }) => (
-  <Reveal order={order} className={className}>
-    <article className="flex h-full flex-col rounded-[1.75rem] bg-base-100 p-6 shadow-card transition-shadow duration-300 hover:shadow-lift sm:p-8">
-      <h3 className="text-2xl font-bold">{title}</h3>
-      <p className="mb-7 mt-2 max-w-md text-base-content/75">{text}</p>
-      <div className="mt-auto">{children}</div>
-    </article>
-  </Reveal>
+const Tool: React.FC<{ title: string; text: string; className?: string; effect?: AosEffect; order?: number; children: React.ReactNode }> = ({ title, text, className = '', effect = 'up', order, children }) => (
+  <Aos effect={effect} order={order} className={className}>
+    <Spot className="h-full">
+      <div className="flex h-full flex-col p-6 sm:p-9">
+        <h3 className="text-2xl font-medium tracking-tight sm:text-3xl">{title}</h3>
+        <p className="mb-8 mt-2 max-w-md text-haze">{text}</p>
+        <div className="mt-auto">{children}</div>
+      </div>
+    </Spot>
+  </Aos>
 );
 
 const make = (length: number) =>
@@ -43,16 +47,16 @@ const GeneratorDemo: React.FC = () => {
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <label className="flex min-w-48 flex-1 items-center gap-3 text-sm font-semibold">
           Length
-          <input type="range" min={8} max={36} value={length} onChange={(e) => roll(Number(e.target.value))} className="range range-primary range-sm" />
+          <input type="range" min={8} max={36} value={length} onChange={(e) => roll(Number(e.target.value))} className="range range-secondary range-sm" />
           <span className="w-6 font-mono">{length}</span>
         </label>
         <div className="flex gap-2">
-          <button type="button" onClick={() => roll(length)} aria-label="Generate another password" className="btn-quiet group px-3.5">
+          <button type="button" onClick={() => roll(length)} aria-label="Generate another password" className="cta-line group h-12 rounded-full px-3.5">
             <RefreshCw className="h-5 w-5 transition-transform duration-500 ease-out group-active:-rotate-180" />
           </button>
           <button
             type="button"
-            className="btn btn-primary w-28"
+            className="cta-light h-12 w-28 rounded-full"
             onClick={async () => {
               await navigator.clipboard.writeText(password);
               setCopied(true);
@@ -81,7 +85,7 @@ const ScoreDemo: React.FC = () => {
         {FIXES.map((label, i) => (
           <li key={label}>
             <label className="flex cursor-pointer items-center gap-3 py-1.5">
-              <input type="checkbox" className="checkbox-primary checkbox checkbox-sm" checked={done[i]} onChange={() => setDone(done.map((on, j) => (j === i ? !on : on)))} />
+              <input type="checkbox" className="checkbox-secondary checkbox checkbox-sm" checked={done[i]} onChange={() => setDone(done.map((on, j) => (j === i ? !on : on)))} />
               {label}
             </label>
           </li>
@@ -97,14 +101,14 @@ const OfflineDemo: React.FC = () => {
     <div className="flex items-end justify-between gap-4">
       <div>
         <button type="button" role="switch" aria-checked={online} onClick={() => setOnline(!online)} className="flex items-center gap-3 font-semibold">
-          <span className={`flex h-9 w-16 items-center rounded-full p-1 transition-colors duration-300 ${online ? 'bg-primary' : 'bg-base-content/40'}`}>
-            <span className={`grid h-7 w-7 place-items-center rounded-full bg-white text-deep transition-transform duration-300 ease-out ${online ? 'translate-x-7' : ''}`}>
+          <span className={`flex h-9 w-16 items-center rounded-full p-1 transition-colors duration-300 ${online ? 'bg-shell' : 'bg-white/25'}`}>
+            <span className={`grid h-7 w-7 place-items-center rounded-full bg-white text-night transition-transform duration-300 ease-out ${online ? 'translate-x-7' : ''}`}>
               {online ? <Wifi className="h-4 w-4" aria-hidden="true" /> : <WifiOff className="h-4 w-4" aria-hidden="true" />}
             </span>
           </span>
           Wi-Fi
         </button>
-        <p className="mt-4 min-h-12 max-w-[13rem] text-base-content/75" aria-live="polite">
+        <p className="mt-4 min-h-12 max-w-[13rem] text-haze" aria-live="polite">
           {online ? 'Go ahead, switch it off.' : "Clem hasn't noticed. Neither will your vault."}
         </p>
       </div>
@@ -134,7 +138,7 @@ const NotesDemo: React.FC = () => {
             type="button"
             aria-pressed={tag === name}
             onClick={() => setTag(name)}
-            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors duration-200 ${tag === name ? 'bg-secondary text-secondary-content' : 'bg-base-200 hover:bg-base-300'}`}
+            className={`rounded-full px-4 py-1.5 font-semibold transition-colors duration-200 ${tag === name ? 'bg-secondary text-secondary-content' : 'bg-night-3 hover:bg-night-line'}`}
           >
             {name ?? 'All'}
           </button>
@@ -144,7 +148,7 @@ const NotesDemo: React.FC = () => {
         {NOTES.map((note) => {
           const match = !tag || note.tag === tag;
           return (
-            <li key={note.title} className={`rounded-xl border border-base-300 px-4 py-3.5 font-medium transition duration-300 ease-out ${match ? '' : 'scale-95 opacity-30'}`}>
+            <li key={note.title} className={`rounded-xl border border-night-line px-4 py-3.5 font-medium transition duration-300 ease-out ${match ? '' : 'scale-95 opacity-30'}`}>
               {note.title}
             </li>
           );
@@ -155,23 +159,23 @@ const NotesDemo: React.FC = () => {
 };
 
 const Tools: React.FC = () => (
-  <section id="tools" className="bg-gradient-to-b from-water-1 to-water-2 py-24  lg:py-32">
+  <section id="tools" {...pose([0, -1.3, 0.5, 0, 0], [0, -1.3, 0.4, 0, 0], 'peek')} className="relative z-20 py-28 lg:py-40">
     <div className="wrap">
-      <Reveal className="mb-12 max-w-2xl">
-        <h2 className="h-section">Have a play. They all work.</h2>
-        <p className="mt-5 text-lg text-base-content/80">These are small versions of the tools inside your vault. The generator is the real one.</p>
-      </Reveal>
-      <div className="grid gap-5 lg:grid-cols-12">
-        <Tool className="lg:col-span-7" title="Passwords you'd never think of" text="Random, from your browser's own cryptographic generator.">
+      <Aos effect="blur" className="mb-14 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <h2 className="h-section max-w-3xl">Have a play. They all work.</h2>
+        <p className="max-w-xs text-lg text-haze">Small versions of the tools in your vault. The generator is the real one.</p>
+      </Aos>
+      <div className="grid gap-4 lg:grid-cols-12">
+        <Tool className="lg:col-span-7" effect="left" title="Passwords you'd never think of" text="Random, from your browser's own cryptographic generator.">
           <GeneratorDemo />
         </Tool>
-        <Tool className="lg:col-span-5" order={1} title="A check-up with a score" text="Eight checks point out what's weak, reused or overdue.">
+        <Tool className="lg:col-span-5" effect="right" title="A check-up with a score" text="Eight checks point out what's weak, reused or overdue.">
           <ScoreDemo />
         </Tool>
-        <Tool className="lg:col-span-5" title="Works with the Wi-Fi off" text="Install it once and it opens anywhere, including planes and basements.">
+        <Tool className="lg:col-span-5" effect="left" title="Works with the Wi-Fi off" text="Install it once and it opens anywhere, including planes and basements.">
           <OfflineDemo />
         </Tool>
-        <Tool className="lg:col-span-7" order={1} title="Notes for everything else" text="Some secrets aren't passwords. Tag them and find them in a second.">
+        <Tool className="lg:col-span-7" effect="right" title="Notes for everything else" text="Some secrets aren't passwords. Tag them and find them in a second.">
           <NotesDemo />
         </Tool>
       </div>

@@ -29,8 +29,8 @@ const AppLayout: React.FC = () => (
   <ProtectedRoute>
     <div className="lg:flex">
       <Navbar />
-      <main className="min-w-0 flex-1 px-5 pb-28 pt-6 sm:px-8 lg:px-12 lg:pb-16 lg:pt-12">
-        <div className="mx-auto max-w-5xl">
+      <main className="min-w-0 flex-1 px-5 pb-28 pt-6 sm:px-8 lg:px-10 lg:pb-16 lg:pt-10 xl:px-14">
+        <div className="mx-auto max-w-6xl">
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>

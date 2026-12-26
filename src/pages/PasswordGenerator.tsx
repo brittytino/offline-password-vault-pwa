@@ -95,9 +95,15 @@ const PasswordGenerator: React.FC = () => {
     <div className="fade-in">
       <PageHeader title="Password generator" lead="Long, random and unique. Copy it straight into a new vault item." />
 
-      <section className="panel overflow-hidden" aria-label="Generated password">
-        <div className="p-6 sm:p-8">
-          <output className="flex min-h-[6.5rem] items-center break-all font-mono text-2xl font-medium leading-snug sm:text-3xl">{password}</output>
+      <section aria-label="Generated password">
+        <div data-theme="dark" className="stage p-6 sm:p-10">
+          <output className="flex min-h-[9rem] items-center break-all font-mono text-3xl font-medium leading-snug sm:text-5xl sm:leading-[1.2]">
+            <span>
+              {[...password].map((char, i) => (
+                <span key={i} className={/[0-9]/.test(char) ? 'text-shell' : /[A-Za-z]/.test(char) ? '' : 'text-warning'}>{char}</span>
+              ))}
+            </span>
+          </output>
           <div className="mt-5"><StrengthMeter value={passwordStrength} /></div>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row">
             <button type="button" className="btn btn-primary sm:w-44" onClick={copyToClipboard}>
@@ -114,7 +120,7 @@ const PasswordGenerator: React.FC = () => {
           )}
         </div>
 
-        <div className="grid gap-8 border-t border-base-300 p-6 sm:p-8 md:grid-cols-2">
+        <div className="panel mt-6 grid gap-8 p-6 sm:p-8 md:grid-cols-2">
           <div>
             <label htmlFor="length" className="field-label flex justify-between">
               Length <span className="font-mono">{length}</span>
@@ -126,7 +132,7 @@ const PasswordGenerator: React.FC = () => {
               max="64"
               value={length}
               onChange={(e) => setLength(parseInt(e.target.value))}
-              className="range range-primary"
+              className="range range-accent"
               step="1"
             />
             <div className="mt-1 flex justify-between font-mono text-sm text-base-content/70"><span>8</span><span>64</span></div>
@@ -136,7 +142,7 @@ const PasswordGenerator: React.FC = () => {
             {toggles.map(([label, on, set]) => (
               <label key={label} className="flex cursor-pointer items-center justify-between gap-4 py-1.5">
                 <span>{label}</span>
-                <input type="checkbox" className="toggle toggle-primary" checked={on} onChange={(e) => set(e.target.checked)} />
+                <input type="checkbox" className="toggle toggle-accent" checked={on} onChange={(e) => set(e.target.checked)} />
               </label>
             ))}
           </fieldset>
@@ -159,7 +165,7 @@ const PasswordGenerator: React.FC = () => {
         </section>
         <section className="panel p-6">
           <PanelTitle>Good habits</PanelTitle>
-          <ul className="list-disc space-y-2 pl-5 text-base-content/80 marker:text-secondary">
+          <ul className="list-disc space-y-2 pl-5 text-base-content/80 marker:text-accent">
             <li>Use a different password for every account.</li>
             <li>Go for 12 characters or more.</li>
             <li>Leave out names, birthdays and common words.</li>
