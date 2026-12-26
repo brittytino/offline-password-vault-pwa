@@ -2,12 +2,42 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vite + React + TS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>SecureVault: the offline password vault that keeps its mouth shut</title>
+    <meta name="description" content="An offline vault for passwords, notes and cards. Encrypted with AES-256-GCM in your browser and stored on your own device. No account needed." />
+    <meta name="theme-color" content="#F0F5FC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0D1236" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SecureVault" />
+    <meta property="og:title" content="The vault that keeps its mouth shut" />
+    <meta property="og:description" content="An offline vault for passwords, notes and cards, encrypted in your browser and stored on your own device." />
+    <!-- Prefix with your domain at deploy time: most link previews need an absolute URL. -->
+    <meta property="og:image" content="/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "SecureVault",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and the Web Crypto API",
+        "description": "An offline vault for passwords, notes and cards, encrypted in your browser and stored on your own device."
+      }
+    </script>
+    <script>
+      // Set the theme before first paint so dark-mode visitors get no white flash.
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>SecureVault encrypts and stores your data in the browser, so it needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

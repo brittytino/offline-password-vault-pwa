@@ -1,18 +1,11 @@
 import React, { useState } from 'react';
-import { 
-  Download, 
-  Upload, 
-  Save, 
-  Clock, 
-  CheckCircle, 
-  AlertTriangle,
-  RefreshCw,
-  X,
-  FileText,
-  Lock
-} from 'lucide-react';
+import { CheckCircle, Download, Upload } from 'lucide-react';
 import { useNotification } from '../contexts/NotificationContext';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { exportVaultData, importVaultData } from '../utils/storage';
+import Modal from '../components/ui/Modal';
+import PasswordInput from '../components/ui/PasswordInput';
+import { Callout, EmptyState, PageHeader, PanelTitle, Spinner } from '../components/ui/kit';
 
 const DataBackup: React.FC = () => {
   const [isExporting, setIsExporting] = useState(false);
@@ -177,268 +170,89 @@ const DataBackup: React.FC = () => {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
+  usePageTitle('Backup & restore');
+
   return (
     <div className="fade-in">
-      <h1 className="text-3xl font-bold mb-6">Backup & Restore</h1>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card bg-base-100 shadow-xl">
-          <div className="card-body">
-            <h2 className="card-title flex items-center">
-              <Download className="h-5 w-5 mr-2" />
-              Export Vault Data
-            </h2>
-            <div className="divider mt-0"></div>
-            
-            <p className="mb-4">
-              Export your vault data as an encrypted backup file. You can use this file to restore your vault on another device or in case of data loss.
-            </p>
-            
-            <div className="alert alert-info mb-4">
-              <span>
-                Your backup will be encrypted with a password of your choice. Make sure to remember this password as it will be required to restore your data.
-              </span>
-            </div>
-            
-            <button 
-              className="btn btn-primary w-full"
-              onClick={() => setShowExportModal(true)}
-            >
-              <Download className="h-5 w-5 mr-2" />
-              Create Encrypted Backup
-            </button>
-            
-            <div className="mt-6">
-              <h3 className="font-semibold mb-2">Backup Best Practices</h3>
-              <ul className="list-disc list-inside text-sm text-base-content/70">
-                <li>Create regular backups (at least monthly)</li>
-                <li>Store backups in multiple secure locations</li>
-                <li>Use a strong, unique password for each backup</li>
-                <li>Test restoring from your backups periodically</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        
-        <div className="card bg-base-100 shadow-xl">
-          <div className="card-body">
-            <h2 className="card-title flex items-center">
-              <Upload className="h-5 w-5 mr-2" />
-              Import Vault Data
-            </h2>
-            <div className="divider mt-0"></div>
-            
-            <p className="mb-4">
-              Restore your vault data from a previously created backup file. This will merge the backup data with your existing vault.
-            </p>
-            
-            <div className="alert alert-warning mb-4">
-              <AlertTriangle className="h-5 w-5" />
-              <span>
-                Importing a backup will add or update items in your vault. It will not delete existing items.
-              </span>
-            </div>
-            
-            <button 
-              className="btn btn-primary w-full"
-              onClick={() => setShowImportModal(true)}
-            >
-              <Upload className="h-5 w-5 mr-2" />
-              Restore from Backup
-            </button>
-            
-            <div className="mt-6">
-              <h3 className="font-semibold mb-2">Supported File Types</h3>
-              <ul className="list-disc list-inside text-sm text-base-content/70">
-                <li>Secure Vault Backup (.json)</li>
-                <li>Encrypted JSON exports</li>
-              </ul>
-            </div>
-          </div>
-        </div>
+      <PageHeader title="Backup & restore" lead="Undo a bad edit or a deleted item by keeping a recent copy." />
+
+      <Callout tone="warning" className="mb-6">
+        A backup restores into this vault only. It can't rebuild your vault after a reset, after clearing browser data, or on another device.
+      </Callout>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <section className="panel flex flex-col p-6 sm:p-7">
+          <Download className="mb-4 h-7 w-7 text-primary" aria-hidden="true" />
+          <h2 className="text-2xl font-bold">Make a backup</h2>
+          <p className="mb-6 mt-2 text-base-content/75">Download your encrypted items as a single file. Once a month is a good rhythm.</p>
+          <button type="button" className="btn btn-primary mt-auto self-start" onClick={() => setShowExportModal(true)}>Create backup</button>
+        </section>
+        <section className="panel flex flex-col p-6 sm:p-7">
+          <Upload className="mb-4 h-7 w-7 text-primary" aria-hidden="true" />
+          <h2 className="text-2xl font-bold">Restore a backup</h2>
+          <p className="mb-6 mt-2 text-base-content/75">Load a backup made from this vault. Items are added or updated, and nothing already here is deleted.</p>
+          <button type="button" className="btn-quiet mt-auto self-start" onClick={() => setShowImportModal(true)}>Restore from file</button>
+        </section>
       </div>
-      
-      <div className="card bg-base-100 shadow-xl mt-6">
-        <div className="card-body">
-          <div className="flex justify-between items-center">
-            <h2 className="card-title flex items-center">
-              <Clock className="h-5 w-5 mr-2" />
-              Backup History
-            </h2>
-            <button 
-              className="btn btn-sm btn-ghost"
-              onClick={loadBackupHistory}
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="divider mt-0"></div>
-          
-          {backupHistory.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="table table-zebra w-full">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Size</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {backupHistory.map((backup, index) => (
-                    <tr key={index}>
-                      <td>{new Date(backup.date).toLocaleString()}</td>
-                      <td>{formatFileSize(backup.size)}</td>
-                      <td>
-                        <div className="badge badge-success gap-1">
-                          <CheckCircle className="h-3 w-3" />
-                          Completed
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <FileText className="h-16 w-16 mx-auto mb-4 opacity-30" />
-              <p className="text-base-content/70">No backup history available</p>
-              <button 
-                className="btn btn-primary btn-sm mt-4"
-                onClick={() => setShowExportModal(true)}
-              >
-                Create Your First Backup
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-      
-      {/* Export Modal */}
+
+      <section className="panel mt-6 p-6">
+        <PanelTitle>Backup history</PanelTitle>
+        {backupHistory.length > 0 ? (
+          <ul className="divide-y divide-base-300">
+            {backupHistory.map((backup) => (
+              <li key={backup.date} className="flex items-center gap-4 py-3">
+                <CheckCircle className="h-5 w-5 text-success" aria-label="Completed" />
+                <time className="flex-1">{new Date(backup.date).toLocaleString()}</time>
+                <span className="font-mono text-sm text-base-content/70">{formatFileSize(backup.size)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="No backups yet" mood="sleep">Clem sleeps better once there's a spare. Your first one will show up here.</EmptyState>
+        )}
+      </section>
+
       {showExportModal && (
-        <div className="modal modal-open">
-          <div className="modal-box">
-            <button
-              className="btn btn-sm btn-circle absolute right-2 top-2"
-              onClick={() => setShowExportModal(false)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="font-bold text-lg">Create Encrypted Backup</h3>
-            <div className="py-4">
-              <div className="form-control mb-4">
-                <label className="label">
-                  <span className="label-text">Backup Password</span>
-                </label>
-                <input
-                  type="password"
-                  placeholder="Enter a strong password"
-                  className="input input-bordered w-full"
-                  value={backupPassword}
-                  onChange={(e) => setBackupPassword(e.target.value)}
-                />
-              </div>
-              <div className="form-control mb-4">
-                <label className="label">
-                  <span className="label-text">Confirm Password</span>
-                </label>
-                <input
-                  type="password"
-                  placeholder="Confirm your password"
-                  className="input input-bordered w-full"
-                  value={confirmBackupPassword}
-                  onChange={(e) => setConfirmBackupPassword(e.target.value)}
-                />
-              </div>
-              <div className="alert alert-warning">
-                <AlertTriangle className="h-5 w-5" />
-                <span>
-                  This password is required to restore your backup. If you forget it, your backup will be unusable.
-                </span>
-              </div>
-            </div>
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowExportModal(false)}
-                disabled={isExporting}
-              >
-                Cancel
-              </button>
-              <button
-                className={`btn btn-primary ${isExporting ? 'loading' : ''}`}
-                onClick={handleExport}
-                disabled={isExporting}
-              >
-                {!isExporting && <Save className="h-5 w-5 mr-2" />}
-                {isExporting ? 'Exporting...' : 'Export Backup'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modal
+          title="Create backup"
+          onClose={() => setShowExportModal(false)}
+          busy={isExporting}
+          actions={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowExportModal(false)} disabled={isExporting}>Cancel</button>
+              <button type="submit" form="export-form" className="btn btn-primary" disabled={isExporting}>{isExporting && <Spinner />} {isExporting ? 'Exporting…' : 'Download backup'}</button>
+            </>
+          }
+        >
+          <form id="export-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); handleExport(); }}>
+            <PasswordInput label="Backup password" autoComplete="new-password" value={backupPassword} onChange={(e) => setBackupPassword(e.target.value)} hint={<span className="text-base-content/70">At least 8 characters.</span>} />
+            <PasswordInput label="Confirm password" autoComplete="new-password" value={confirmBackupPassword} onChange={(e) => setConfirmBackupPassword(e.target.value)} />
+            <Callout tone="info">You'll be asked for a backup password when you restore.</Callout>
+          </form>
+        </Modal>
       )}
-      
-      {/* Import Modal */}
+
       {showImportModal && (
-        <div className="modal modal-open">
-          <div className="modal-box">
-            <button
-              className="btn btn-sm btn-circle absolute right-2 top-2"
-              onClick={() => setShowImportModal(false)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="font-bold text-lg">Restore from Backup</h3>
-            <div className="py-4">
-              <div className="form-control mb-4">
-                <label className="label">
-                  <span className="label-text">Select Backup File</span>
-                </label>
-                <input
-                  type="file"
-                  className="file-input file-input-bordered w-full"
-                  accept=".json"
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                />
-              </div>
-              <div className="form-control mb-4">
-                <label className="label">
-                  <span className="label-text">Backup Password</span>
-                </label>
-                <input
-                  type="password"
-                  placeholder="Enter the backup password"
-                  className="input input-bordered w-full"
-                  value={importPassword}
-                  onChange={(e) => setImportPassword(e.target.value)}
-                />
-              </div>
-              <div className="alert alert-info">
-                <span>
-                  Enter the password you used when creating this backup.
-                </span>
-              </div>
+        <Modal
+          title="Restore from backup"
+          onClose={() => setShowImportModal(false)}
+          busy={isImporting}
+          actions={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowImportModal(false)} disabled={isImporting}>Cancel</button>
+              <button type="submit" form="import-form" className="btn btn-primary" disabled={isImporting || !selectedFile}>{isImporting && <Spinner />} {isImporting ? 'Restoring…' : 'Restore'}</button>
+            </>
+          }
+        >
+          <form id="import-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); handleImport(); }}>
+            <div>
+              <label htmlFor="backup-file" className="field-label">Backup file (.json)</label>
+              <input id="backup-file" type="file" className="file-input file-input-bordered w-full" accept=".json" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
             </div>
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowImportModal(false)}
-                disabled={isImporting}
-              >
-                Cancel
-              </button>
-              <button
-                className={`btn btn-primary ${isImporting ? 'loading' : ''}`}
-                onClick={handleImport}
-                disabled={isImporting || !selectedFile}
-              >
-                {!isImporting && <Upload className="h-5 w-5 mr-2" />}
-                {isImporting ? 'Importing...' : 'Import Backup'}
-              </button>
-            </div>
-          </div>
-        </div>
+            <PasswordInput label="Backup password" value={importPassword} onChange={(e) => setImportPassword(e.target.value)} />
+            <Callout tone="warning">Only restore backups made from this vault. A file from a different vault can lock you out of this one.</Callout>
+          </form>
+        </Modal>
       )}
     </div>
   );

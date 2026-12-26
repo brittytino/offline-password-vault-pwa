@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,ico,svg}', 'icon-*.png', '**/*-latin-wght-*.woff2'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -31,7 +31,11 @@ export default defineConfig({
         name: 'Secure Offline Vault',
         short_name: 'SecureVault',
         description: 'A secure, offline password and data vault that works without an internet connection',
-        theme_color: '#3b82f6',
+        id: '/',
+        start_url: '/unlock',
+        display: 'standalone',
+        background_color: '#F0F5FC',
+        theme_color: '#F0F5FC',
         icons: [
           {
             src: '/icon-192.png',

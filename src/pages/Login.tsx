@@ -1,20 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { 
-  Shield, 
-  Eye, 
-  EyeOff, 
-  Lock, 
-  Key, 
-  AlertTriangle, 
-  CheckCircle, 
-  Info,
-  RefreshCw
-} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Check, Copy } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
-import ForgotPassword from '../components/ForgotPassword';
+import { usePageTitle } from '../hooks/usePageTitle';
+import Clem, { type ClemMood } from '../components/brand/Clem';
+import Logo from '../components/brand/Logo';
+import PasswordInput from '../components/ui/PasswordInput';
+import { Callout, Loader, Spinner } from '../components/ui/kit';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import useWeb3Forms from '@web3forms/react';
+
+const RULES = [
+  { label: '8+ characters', test: (p: string) => p.length >= 8 },
+  { label: 'Uppercase', test: (p: string) => /[A-Z]/.test(p) },
+  { label: 'Number', test: (p: string) => /\d/.test(p) },
+  { label: 'Symbol', test: (p: string) => /[!@#$%^&*(),.?":{}|<>]/.test(p) },
+];
+
+const STEPS = ['Password', 'Recovery phrase', 'Finish'];
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -23,12 +27,11 @@ const Login: React.FC = () => {
   
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetToken, setResetToken] = useState('');
   const [showResetForm, setShowResetForm] = useState(false);
   const [hasSentResetMail, setHasSentResetMail] = useState(false);
@@ -36,8 +39,6 @@ const Login: React.FC = () => {
   
   // Recovery phrase for new vault setup
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
-  const [showRecoveryPhrase, setShowRecoveryPhrase] = useState(true);
-  const [recoveryPhraseConfirmed, setRecoveryPhraseConfirmed] = useState(false);
 
   const { submit } = useWeb3Forms({
     access_key: 'c4606a75-a3cb-4e95-976c-e01f6345091f',
@@ -45,7 +46,7 @@ const Login: React.FC = () => {
       from_name: 'Secure Vault',
       subject: 'Your Recovery Phrase',
     },
-    onSuccess: (message) => {
+    onSuccess: () => {
       addNotification({
         type: 'success',
         message: 'Recovery phrase has been sent to your secure inbox',
@@ -82,11 +83,6 @@ Secure Vault Team
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      addNotification({
-        type: 'success',
-        message: 'Welcome back! You are now logged in.',
-        duration: 3000
-      });
       navigate('/dashboard');
     }
   }, [isAuthenticated, navigate]);
@@ -140,12 +136,13 @@ Secure Vault Team
     }
     
     // Send recovery phrase only when continuing to next step
+    setLoading(true);
     await sendRecoveryPhrase();
+    setLoading(false);
     setStep(2);
   };
 
   const handleConfirmRecoveryPhrase = () => {
-    setRecoveryPhraseConfirmed(true);
     setStep(3);
   };
 
@@ -202,27 +199,6 @@ Secure Vault Team
     }
   };
 
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-
-    try {
-      if (resetToken === 'FKU69$eX') {
-        // In a real app, this would validate against stored token
-        setShowResetForm(true);
-        setError(null);
-      } else {
-        setError('Invalid reset token');
-      }
-    } catch (err) {
-      setError('An unexpected error occurred. Please try again.');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleForgotPassword = async () => {
     setLoading(true);
     try {
@@ -260,7 +236,7 @@ Secure Vault Team
         setResetToken('FKU69$eX');
       }, 5 * 60 * 1000); // 5 minutes in milliseconds
 
-    } catch (error) {
+    } catch {
       addNotification({
         type: 'error',
         message: 'Failed to process reset request. Please try again.',
@@ -271,395 +247,231 @@ Secure Vault Team
     }
   };
 
-  // Render login form
-  if (isInitialized) {
-    return (
-      <div className="min-h-[80vh] flex items-center justify-center">
-        <div className="card w-full max-w-md bg-base-100 shadow-xl">
-          <div className="card-body">
-            <div className="flex flex-col items-center mb-6">
-              <Shield className="h-16 w-16 text-primary mb-2" />
-              <h2 className="card-title text-2xl font-bold">SecureVault</h2>
-              <p className="text-center text-base-content/70">
-                {showResetForm 
-                  ? "Create a new secure password for your vault"
-                  : "Enter your master password to unlock your vault"}
-              </p>
-            </div>
+  usePageTitle(isInitialized ? 'Unlock' : 'Create your vault');
 
-            {error && (
-              <div className="alert alert-error mb-4">
-                <AlertTriangle className="h-5 w-5" />
-                <span>{error}</span>
-              </div>
-            )}
+  // Clem looks away while a password is typed, and peeks when it is revealed.
+  let mood: ClemMood = 'open';
+  if (loading) mood = 'loading';
+  else if (error) mood = 'worried';
+  else if (typing && (password || confirmPassword)) mood = revealed ? 'peek' : 'shut';
+  else if (!isInitialized && step === 3) mood = 'happy';
 
-            {showResetForm ? (
-              <div className="space-y-4">
-                {showResetToken && (
-                  <div className="alert alert-success">
-                    <Info className="h-5 w-5" />
-                    <div>
-                      <p className="font-bold">Your Reset Token:</p>
-                      <p className="font-mono text-lg">{resetToken}</p>
-                      <p className="text-sm mt-2">This token has been sent to your secure inbox.</p>
-                    </div>
-                  </div>
-                )}
+  const watchField = {
+    onFocus: () => setTyping(true),
+    onBlur: () => setTyping(false),
+    onReveal: setRevealed,
+  };
 
-                <form onSubmit={handleLogin}>
-                  <div className="form-control">
-                    <label className="label">
-                      <span className="label-text">New Password</span>
-                    </label>
-                    <div className="input-group">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        placeholder="Enter your new password"
-                        className="input input-bordered w-full"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        autoFocus
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-square"
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="form-control mt-4">
-                    <label className="label">
-                      <span className="label-text">Confirm New Password</span>
-                    </label>
-                    <div className="input-group">
-                      <input
-                        type={showConfirmPassword ? "text" : "password"}
-                        placeholder="Confirm your new password"
-                        className="input input-bordered w-full"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-square"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      >
-                        {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="form-control mt-6">
-                    <button
-                      type="submit"
-                      className={`btn btn-primary ${loading ? 'loading' : ''}`}
-                      disabled={loading || !password || password !== confirmPassword}
-                    >
-                      <RefreshCw className="h-5 w-5 mr-2" />
-                      Reset Password
-                    </button>
-                  </div>
-                </form>
-              </div>
-            ) : (
-              <form onSubmit={handleLogin}>
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text">Master Password</span>
-                  </label>
-                  <div className="input-group">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      placeholder="Enter your secure password"
-                      className="input input-bordered w-full"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      autoFocus
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-square"
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-link btn-sm mt-2"
-                  onClick={handleForgotPassword}
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <span className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-primary mr-2"></div>
-                      Processing...
-                    </span>
-                  ) : (
-                    'Forgot Password?'
-                  )}
-                </button>
-
-                <div className="form-control mt-6">
-                  <button
-                    type="submit"
-                    className={`btn btn-primary ${loading ? 'loading' : ''}`}
-                    disabled={loading}
-                  >
-                    <Lock className="h-5 w-5 mr-2" />
-                    Unlock Vault
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <div className="divider mt-6">Secure & Private</div>
-            <div className="text-sm text-center text-base-content/70">
-              <p>All data is encrypted and stored locally on your device.</p>
-              <p>No data is ever sent to any server.</p>
-            </div>
-          </div>
+  const frame = (title: string, lead: string, children: React.ReactNode) => (
+    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-b from-deep-2 to-deep-3 p-10 text-foam lg:flex">
+        <Link to="/" className="self-start"><Logo /></Link>
+        <div className="flex flex-col items-center">
+          <Clem mood={mood} watch className="w-72 text-foam xl:w-80" label="Clem the clam, guarding your vault" />
         </div>
+        <p className="max-w-sm text-mist">
+          Vault items are encrypted with AES-256-GCM and stored in this browser, on this device.
+        </p>
       </div>
+
+      <main className="flex flex-col px-5 pb-10 pt-4 sm:px-10">
+        <div className="flex items-center justify-between lg:justify-end">
+          <Link to="/" className="lg:hidden"><Logo /></Link>
+          <ThemeToggle className="-mr-2" />
+        </div>
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
+          <Clem mood={mood} className="mb-4 w-28 lg:hidden" />
+          <h1 className="text-4xl font-bold tracking-tight">{title}</h1>
+          <p className="mb-7 mt-2 text-base-content/70">{lead}</p>
+          {error && <Callout tone="error" className="mb-5">{error}</Callout>}
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+
+  // Hold until storage has answered, so returning users never see setup flash by.
+  // `loading` marks our own request: the form must stay mounted for that.
+  if (isLoading && !loading) {
+    return <Loader label="Opening up…" className="min-h-dvh justify-center" />;
+  }
+
+  // Render login form
+  if (isInitialized && !(step === 3 && loading)) {
+    if (showResetForm) {
+      return frame(
+        'Set a new password',
+        'Create a new secure password for your vault.',
+        <form onSubmit={handleLogin} className="space-y-5">
+          {showResetToken && (
+            <Callout tone="success">
+              <p className="font-semibold">Your reset token</p>
+              <p className="font-mono text-lg">{resetToken}</p>
+            </Callout>
+          )}
+          <PasswordInput label="New password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required {...watchField} />
+          <PasswordInput label="Confirm new password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required {...watchField} />
+          <button type="submit" className="btn btn-primary w-full" disabled={loading || !password || password !== confirmPassword}>
+            {loading && <Spinner />} Reset password
+          </button>
+        </form>
+      );
+    }
+
+    return frame(
+      'Welcome back',
+      'Enter your master password to unlock your vault.',
+      <form onSubmit={handleLogin} className="space-y-5">
+        <PasswordInput
+          label="Master password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoFocus
+          required
+          {...watchField}
+        />
+        <button type="submit" className="btn btn-primary w-full" disabled={loading}>
+          {loading ? <><Spinner /> Unlocking…</> : 'Unlock vault'}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm -ml-3" onClick={handleForgotPassword} disabled={loading}>
+          Forgot password?
+        </button>
+      </form>
     );
   }
 
   // Render vault creation steps
-  return (
-    <div className="min-h-[80vh] flex items-center justify-center">
-      <div className="card w-full max-w-md bg-base-100 shadow-xl">
-        <div className="card-body">
-          <div className="flex flex-col items-center mb-6">
-            <Shield className="h-16 w-16 text-primary mb-2" />
-            <h2 className="card-title text-2xl font-bold">SecureVault</h2>
-            <p className="text-center text-base-content/70">
-              Create a new secure offline vault
-            </p>
-          </div>
+  return frame(
+    ['Create your vault', 'Save your phrase', 'Ready when you are'][step - 1],
+    [
+      'Pick one master password. It opens everything, so make it a good one.',
+      'Write these twelve words down and keep them somewhere safe.',
+      'One tap and your vault is ready to use.',
+    ][step - 1],
+    <>
+      <ol className="mb-7 grid grid-cols-3 gap-2" aria-label="Setup progress">
+        {STEPS.map((label, i) => (
+          <li key={label} aria-current={step === i + 1 ? 'step' : undefined} className={`text-sm font-medium ${step >= i + 1 ? '' : 'text-base-content/70'}`}>
+            <span className="mb-2 block h-1.5 overflow-hidden rounded-full bg-base-300">
+              <span className={`block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-out ${step >= i + 1 ? '' : 'scale-x-0'}`} />
+            </span>
+            {label}
+          </li>
+        ))}
+      </ol>
 
-          {/* Step indicator */}
-          <ul className="steps steps-horizontal w-full mb-6">
-            <li className={`step ${step >= 1 ? 'step-primary' : ''}`}>Create Password</li>
-            <li className={`step ${step >= 2 ? 'step-primary' : ''}`}>Recovery Phrase</li>
-            <li className={`step ${step >= 3 ? 'step-primary' : ''}`}>Finalize</li>
-          </ul>
+      {step === 1 && (
+        <form onSubmit={handleCreateVault} className="space-y-5">
+          <PasswordInput
+            label="Master password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoFocus
+            required
+            minLength={8}
+            hint={
+              <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1" aria-label="Password requirements">
+                {RULES.map(({ label, test }) => {
+                  const met = test(password);
+                  return (
+                    <li key={label} className={`flex items-center gap-1.5 transition-colors ${met ? 'font-medium text-success' : 'text-base-content/70'}`}>
+                      <span className={`grid h-4 w-4 place-items-center rounded-full border transition ${met ? 'scale-110 border-success bg-success text-success-content' : 'border-base-content/40'}`}>
+                        {met && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
+                      </span>
+                      {label}
+                      <span className="sr-only">{met ? ', met' : ', not met'}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            }
+            {...watchField}
+          />
+          <PasswordInput
+            label="Confirm password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            hint={
+              password && confirmPassword ? (
+                <span role="status" className={password === confirmPassword ? 'text-success' : 'text-error'}>
+                  {password === confirmPassword ? 'Passwords match' : 'Passwords do not match'}
+                </span>
+              ) : undefined
+            }
+            {...watchField}
+          />
+          <Callout tone="warning">This password cannot be recovered. Make sure you will remember it.</Callout>
+          <button type="submit" className="btn btn-primary w-full" disabled={loading || !password || password !== confirmPassword || !validatePassword(password)}>
+            {loading ? <><Spinner /> One moment…</> : 'Continue'}
+          </button>
+        </form>
+      )}
 
-          {error && (
-            <div className="alert alert-error mb-4">
-              <AlertTriangle className="h-5 w-5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {step === 1 && (
-            <form onSubmit={handleCreateVault}>
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text">Master Password</span>
-                </label>
-                <div className="input-group">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Create a strong password"
-                    className="input input-bordered w-full"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoFocus
-                    required
-                    minLength={8}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-square"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
-                </div>
-                <div className="mt-2">
-                  <div className="flex items-center gap-2">
-                    <div className={`badge ${password.length >= 8 ? 'badge-success' : 'badge-ghost'}`}>
-                      {password.length >= 8 ? <CheckCircle className="h-3 w-3 mr-1" /> : null}
-                      8+ characters
-                    </div>
-                    <div className={`badge ${/[A-Z]/.test(password) ? 'badge-success' : 'badge-ghost'}`}>
-                      {/[A-Z]/.test(password) ? <CheckCircle className="h-3 w-3 mr-1" /> : null}
-                      Uppercase
-                    </div>
-                    <div className={`badge ${/\d/.test(password) ? 'badge-success' : 'badge-ghost'}`}>
-                      {/\d/.test(password) ? <CheckCircle className="h-3 w-3 mr-1" /> : null}
-                      Number
-                    </div>
-                    <div className={`badge ${/[!@#$%^&*(),.?":{}|<>]/.test(password) ? 'badge-success' : 'badge-ghost'}`}>
-                      {/[!@#$%^&*(),.?":{}|<>]/.test(password) ? <CheckCircle className="h-3 w-3 mr-1" /> : null}
-                      Special
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-control mt-4">
-                <label className="label">
-                  <span className="label-text">Confirm Password</span>
-                </label>
-                <div className="input-group">
-                  <input
-                    type={showConfirmPassword ? "text" : "password"}
-                    placeholder="Confirm your password"
-                    className="input input-bordered w-full"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-square"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  >
-                    {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
-                </div>
-                {password && confirmPassword && (
-                  <label className="label">
-                    <span className={`label-text-alt ${password === confirmPassword ? 'text-success' : 'text-error'}`}>
-                      {password === confirmPassword ? 'Passwords match' : 'Passwords do not match'}
-                    </span>
-                  </label>
-                )}
-              </div>
-
-              <div className="alert alert-warning mt-4">
-                <AlertTriangle className="h-5 w-5" />
-                <span>This password cannot be recovered. Make sure to remember it!</span>
-              </div>
-
-              <div className="form-control mt-6">
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={!password || !confirmPassword || password !== confirmPassword || !validatePassword(password)}
-                >
-                  <Key className="h-5 w-5 mr-2" />
-                  Continue
-                </button>
-              </div>
-            </form>
-          )}
-
-          {step === 2 && (
-            <div>
-              <div className="alert alert-info mb-4">
-                <Info className="h-5 w-5" />
-                <span>Save this recovery phrase in a secure location. It can be used to recover your vault if you forget your password.</span>
-              </div>
-
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text">Recovery Phrase</span>
-                </label>
-                <div className="relative">
-                  <textarea
-                    className="textarea textarea-bordered w-full h-24 font-mono text-sm"
-                    value={recoveryPhrase}
-                    readOnly
-                  ></textarea>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-circle absolute right-2 top-2"
-                    onClick={() => setShowRecoveryPhrase(!showRecoveryPhrase)}
-                  >
-                    {showRecoveryPhrase ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex justify-between mt-4">
-                <button
-                  className="btn btn-outline"
-                  onClick={() => {
-                    navigator.clipboard.writeText(recoveryPhrase);
-                    addNotification({
-                      type: 'success',
-                      message: 'Recovery phrase copied to clipboard',
-                      duration: 3000
-                    });
-                  }}
-                >
-                  Copy to Clipboard
-                </button>
-                <button
-                  className="btn btn-primary"
-                  onClick={handleConfirmRecoveryPhrase}
-                >
-                  I've Saved It
-                </button>
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div>
-              <div className="alert alert-success mb-6">
-                <CheckCircle className="h-5 w-5" />
-                <span>You're almost done! Click the button below to create your secure vault.</span>
-              </div>
-
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text">Security Features</span>
-                </label>
-                <ul className="list-disc list-inside text-sm text-base-content/70 mb-4">
-                  <li>All data is encrypted with AES-256-GCM</li>
-                  <li>Your master password never leaves your device</li>
-                  <li>Chaff data is added to confuse potential attackers</li>
-                  <li>Works offline with no internet connection required</li>
-                  <li>Automatic session timeout for added security</li>
-                </ul>
-              </div>
-
-              <div className="form-control mt-6">
-                <button
-                  className={`btn btn-primary ${loading ? 'loading' : ''}`}
-                  onClick={handleFinalizeVaultCreation}
-                  disabled={loading}
-                >
-                  <Shield className="h-5 w-5 mr-2" />
-                  Create My Vault
-                </button>
-              </div>
-            </div>
-          )}
-
-          {step > 1 && (
+      {step === 2 && (
+        <div className="space-y-5">
+          <ol className="stagger grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Recovery phrase">
+            {recoveryPhrase.split(' ').map((word, i) => (
+              <li key={i} style={{ '--i': i } as React.CSSProperties} className="flex items-baseline gap-2 rounded-lg border border-base-300 bg-base-100 px-3 py-2 font-mono text-sm">
+                <span className="w-4 text-base-content/60">{i + 1}</span>
+                {word}
+              </li>
+            ))}
+          </ol>
+          <p className="hint">A copy is also sent through Web3Forms, the form service this app uses for email.</p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <button
-              className="btn btn-ghost btn-sm mt-4"
-              onClick={() => setStep(step - 1)}
-              disabled={loading}
+              type="button"
+              className="btn-quiet flex-1"
+              onClick={() => {
+                navigator.clipboard.writeText(recoveryPhrase);
+                addNotification({
+                  type: 'success',
+                  message: 'Recovery phrase copied to clipboard',
+                  duration: 3000
+                });
+              }}
             >
-              Back
+              <Copy className="h-4 w-4" aria-hidden="true" /> Copy phrase
             </button>
-          )}
-
-          <div className="divider mt-6">Secure & Private</div>
-          <div className="text-sm text-center text-base-content/70">
-            <p>All data is encrypted and stored locally on your device.</p>
-            <p>No data is ever sent to any server.</p>
+            <button type="button" className="btn btn-primary flex-1" onClick={handleConfirmRecoveryPhrase}>
+              I've saved it
+            </button>
           </div>
         </div>
-      </div>
-      {showForgotPassword && (
-        <ForgotPassword onClose={() => setShowForgotPassword(false)} />
       )}
-    </div>
+
+      {step === 3 && (
+        <div className="space-y-6">
+          <ul className="space-y-3">
+            {[
+              'Items are encrypted with AES-256-GCM',
+              'Your master password is never sent anywhere',
+              'Everything works with no internet connection',
+            ].map((line) => (
+              <li key={line} className="flex items-center gap-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-success/15 text-success">
+                  <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+                </span>
+                {line}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-primary w-full" onClick={handleFinalizeVaultCreation} disabled={loading}>
+            {loading ? <><Spinner /> Creating…</> : 'Create my vault'}
+          </button>
+        </div>
+      )}
+
+      {step > 1 && (
+        <button type="button" className="btn btn-ghost btn-sm -ml-3 mt-5 self-start" onClick={() => setStep(step - 1)} disabled={loading}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+        </button>
+      )}
+    </>
   );
 };
 

@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Shield, 
-  AlertTriangle, 
-  CheckCircle, 
-  XCircle, 
-  RefreshCw,
-  Lock,
-  Key,
-  Eye
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle, ChevronDown, RefreshCw, XCircle } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
+import { usePageTitle } from '../hooks/usePageTitle';
+import Clem from '../components/brand/Clem';
+import ScoreRing from '../components/ui/ScoreRing';
+import { Loader, PageHeader, PanelTitle } from '../components/ui/kit';
 
 interface SecurityCheck {
   id: string;
@@ -20,6 +16,14 @@ interface SecurityCheck {
   details?: string;
   recommendation?: string;
 }
+
+// Where each check can be put right.
+const FIXES: Record<string, { to: string; label: string }> = {
+  'password-strength': { to: '/password-generator', label: 'Generate a stronger one' },
+  'password-reuse': { to: '/vault', label: 'Open the vault' },
+  'password-age': { to: '/vault', label: 'Open the vault' },
+  'data-backup': { to: '/data-backup', label: 'Make a backup' },
+};
 
 const SecurityAnalyzer: React.FC = () => {
   const { items } = useData();
@@ -257,20 +261,14 @@ const SecurityAnalyzer: React.FC = () => {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'passed':
-        return <CheckCircle className="h-5 w-5 text-success" />;
+        return <CheckCircle className="h-5 w-5 text-success" aria-label="Passed" />;
       case 'failed':
-        return <XCircle className="h-5 w-5 text-error" />;
+        return <XCircle className="h-5 w-5 text-error" aria-label="Failed" />;
       case 'warning':
-        return <AlertTriangle className="h-5 w-5 text-warning" />;
+        return <AlertTriangle className="h-5 w-5 text-warning" aria-label="Needs attention" />;
       default:
         return <RefreshCw className="h-5 w-5 animate-spin" />;
     }
-  };
-
-  const getScoreColor = () => {
-    if (overallScore >= 80) return 'text-success';
-    if (overallScore >= 60) return 'text-warning';
-    return 'text-error';
   };
 
   const toggleDetails = (id: string) => {
@@ -281,176 +279,78 @@ const SecurityAnalyzer: React.FC = () => {
     }
   };
 
+  usePageTitle('Security check');
+
+  const verdict = overallScore >= 80 ? 'Excellent' : overallScore >= 60 ? 'Good' : overallScore >= 40 ? 'Fair' : 'Poor';
+  const open = securityChecks.filter((check) => check.status === 'warning' || check.status === 'failed');
+
   return (
     <div className="fade-in">
-      <h1 className="text-3xl font-bold mb-6">Security Analyzer</h1>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        <div className="card bg-base-100 shadow-xl">
-          <div className="card-body items-center text-center">
-            <h2 className="card-title">Security Score</h2>
-            <div className={`text-5xl font-bold mt-2 ${getScoreColor()}`}>
-              {isAnalyzing ? (
-                <RefreshCw className="h-12 w-12 animate-spin mx-auto" />
-              ) : (
-                `${overallScore}%`
-              )}
+      <PageHeader title="Security check" lead="Eight checks across your vault and this browser. Nothing is uploaded to run them.">
+        <button type="button" className="btn btn-primary" onClick={runSecurityAnalysis} disabled={isAnalyzing}>
+          <RefreshCw className={`h-5 w-5 ${isAnalyzing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          {isAnalyzing ? 'Checking…' : 'Check again'}
+        </button>
+      </PageHeader>
+
+      {isAnalyzing ? (
+        <div className="panel"><Loader label="Clem is looking everything over…" className="py-24" /></div>
+      ) : (
+        <>
+          <section className="panel mb-6 flex flex-col items-center gap-6 p-6 sm:flex-row sm:p-8">
+            <ScoreRing score={overallScore} />
+            <div className="flex-1 text-center sm:text-left">
+              <h2 className="text-3xl font-bold">{verdict}</h2>
+              <p className="mt-1 text-base-content/70">
+                {open.length === 0
+                  ? 'All eight checks passed.'
+                  : `${open.length} ${open.length === 1 ? 'thing needs' : 'things need'} your attention.`}
+              </p>
             </div>
-            <p className="text-base-content/70 mt-2">
-              {overallScore >= 80 ? 'Excellent' : 
-               overallScore >= 60 ? 'Good' : 
-               overallScore >= 40 ? 'Fair' : 'Poor'}
-            </p>
-          </div>
-        </div>
-        
-        <div className="card bg-base-100 shadow-xl">
-          <div className="card-body items-center text-center">
-            <h2 className="card-title">Password Health</h2>
-            <div className="stats shadow mt-2">
-              <div className="stat place-items-center">
-                <div className="stat-title">Total</div>
-                <div className="stat-value">{items.filter(item => item.type === 'password').length}</div>
-                <div className="stat-desc">Stored Passwords</div>
-              </div>
-              <div className="stat place-items-center">
-                <div className="stat-title">Weak</div>
-                <div className="stat-value text-error">
-                  {isAnalyzing ? (
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto" />
-                  ) : (
-                    securityChecks.find(check => check.id === 'password-strength')?.status === 'failed' ? 
-                    '3+' : securityChecks.find(check => check.id === 'password-strength')?.status === 'warning' ? 
-                    '1-2' : '0'
-                  )}
-                </div>
-                <div className="stat-desc">Need Attention</div>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <div className="card bg-base-100 shadow-xl">
-          <div className="card-body">
-            <h2 className="card-title">Quick Actions</h2>
-            <div className="mt-2">
-              <button 
-                className="btn btn-primary w-full mb-2"
-                onClick={runSecurityAnalysis}
-                disabled={isAnalyzing}
-              >
-                <RefreshCw className={`h-5 w-5 mr-2 ${isAnalyzing ? 'animate-spin' : ''}`} />
-                {isAnalyzing ? 'Analyzing...' : 'Run Security Check'}
-              </button>
-              <button className="btn btn-outline w-full">
-                <Lock className="h-5 w-5 mr-2" />
-                Fix Security Issues
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      <div className="card bg-base-100 shadow-xl">
-        <div className="card-body">
-          <h2 className="card-title flex justify-between">
-            <span>Security Check Results</span>
-            <Shield className="h-5 w-5" />
-          </h2>
-          <div className="divider mt-0"></div>
-          
-          {isAnalyzing ? (
-            <div className="flex flex-col items-center py-8">
-              <RefreshCw className="h-12 w-12 animate-spin mb-4" />
-              <p className="text-lg">Analyzing your security status...</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="table table-zebra w-full">
-                <thead>
-                  <tr>
-                    <th>Check</th>
-                    <th>Status</th>
-                    <th>Description</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {securityChecks.map((check) => (
-                    <React.Fragment key={check.id}>
-                      <tr className="hover cursor-pointer" onClick={() => toggleDetails(check.id)}>
-                        <td className="font-medium">{check.name}</td>
-                        <td>{getStatusIcon(check.status)}</td>
-                        <td>{check.description}</td>
-                        <td>
-                          <button className="btn btn-ghost btn-sm">
-                            <Eye className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                      {showDetails === check.id && (
-                        <tr className="bg-base-200">
-                          <td colSpan={4} className="p-4">
-                            <div className="text-sm">
-                              <p className="font-semibold mb-2">Details:</p>
-                              <p>{check.details}</p>
-                              
-                              {check.recommendation && (
-                                <>
-                                  <p className="font-semibold mt-3 mb-2">Recommendation:</p>
-                                  <p>{check.recommendation}</p>
-                                </>
-                              )}
-                              
-                              {check.status !== 'passed' && (
-                                <button className="btn btn-sm btn-primary mt-4">
-                                  <Key className="h-4 w-4 mr-2" />
-                                  Fix Issue
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </React.Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-      
-      <div className="card bg-base-100 shadow-xl mt-6">
-        <div className="card-body">
-          <h2 className="card-title">Security Recommendations</h2>
-          <div className="divider mt-0"></div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <h3 className="font-semibold mb-2">Password Security</h3>
-              <ul className="list-disc list-inside text-sm text-base-content/70">
-                <li>Use unique passwords for each account</li>
-                <li>Aim for at least 12 characters in length</li>
-                <li>Include a mix of character types</li>
-                <li>Change passwords every 90 days for sensitive accounts</li>
-                <li>Use the built-in password generator</li>
-              </ul>
-            </div>
-            
-            <div>
-              <h3 className="font-semibold mb-2">Vault Security</h3>
-              <ul className="list-disc list-inside text-sm text-base-content/70">
-                <li>Create regular encrypted backups</li>
-                <li>Use a strong master password</li>
-                <li>Enable biometric authentication if available</li>
-                <li>Keep your browser and device updated</li>
-                <li>Lock your vault when not in use</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
+            <Clem mood={overallScore >= 80 ? 'happy' : overallScore >= 60 ? 'open' : 'worried'} watch className="hidden w-32 sm:block" />
+          </section>
+
+          <section className="panel">
+            <ul className="stagger divide-y divide-base-300">
+              {securityChecks.map((check, i) => {
+                const expanded = showDetails === check.id;
+                const fix = check.status !== 'passed' && FIXES[check.id];
+                return (
+                  <li key={check.id} style={{ '--i': i } as React.CSSProperties}>
+                    <button type="button" className="row-link flex w-full items-center gap-4 px-5 py-4 text-left" aria-expanded={expanded} aria-controls={`check-${check.id}`} onClick={() => toggleDetails(check.id)}>
+                      {getStatusIcon(check.status)}
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{check.name}</span>
+                        <span className="block text-sm text-base-content/70">{check.details}</span>
+                      </span>
+                      <ChevronDown className={`h-5 w-5 shrink-0 text-base-content/60 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    </button>
+                    {expanded && (
+                      <div id={`check-${check.id}`} className="fade-in space-y-3 px-5 pb-5 pl-14">
+                        <p>{check.description}.</p>
+                        {check.recommendation && <p className="text-base-content/80">{check.recommendation}</p>}
+                        {fix && <Link to={fix.to} className="btn btn-primary btn-sm">{fix.label}</Link>}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
+      )}
+
+      <section className="panel mt-6 p-6">
+        <PanelTitle>Keep it that way</PanelTitle>
+        <ul className="grid list-disc gap-x-10 gap-y-2 pl-5 text-base-content/80 marker:text-secondary md:grid-cols-2">
+          <li>Use a unique password for each account.</li>
+          <li>Aim for at least 12 characters.</li>
+          <li>Change sensitive passwords every 90 days.</li>
+          <li>Create regular backups.</li>
+          <li>Keep your browser and device updated.</li>
+          <li>Lock your vault when you're done.</li>
+        </ul>
+      </section>
     </div>
   );
 };

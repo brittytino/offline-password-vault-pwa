@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { storeData, getData, removeData, listData, logAuditEvent } from '../utils/storage';
 import { useCrypto } from './CryptoContext';
 import { useAuth } from './AuthContext';
@@ -43,17 +43,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { encrypt, decrypt } = useCrypto();
   const { isAuthenticated } = useAuth();
 
-  // Load items when authenticated
-  useEffect(() => {
-    if (isAuthenticated) {
-      refreshItems();
-    } else {
-      setItems([]);
-    }
-  }, [isAuthenticated]);
+  // `decrypt` is a new function on every render, so read it through a ref. That
+  // keeps `refreshItems` stable: pages run it in an effect, and an unstable
+  // reference made them reload and decrypt the whole vault in an endless loop.
+  const decryptRef = useRef(decrypt);
+  decryptRef.current = decrypt;
 
   // Refresh the list of items
-  const refreshItems = async (): Promise<void> => {
+  const refreshItems = useCallback(async (): Promise<void> => {
     if (!isAuthenticated) return;
 
     setIsLoading(true);
@@ -66,7 +63,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       for (const id of itemIds) {
         const encryptedItem = await getData(id);
         if (encryptedItem) {
-          const decryptedItem = await decrypt(encryptedItem.ciphertext, encryptedItem.iv);
+          const decryptedItem = await decryptRef.current(encryptedItem.ciphertext, encryptedItem.iv);
           if (decryptedItem) {
             loadedItems.push({
               id,
@@ -85,7 +82,16 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [isAuthenticated]);
+
+  // Load items when authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      refreshItems();
+    } else {
+      setItems([]);
+    }
+  }, [isAuthenticated, refreshItems]);
 
   // Create a new item
   const createItem = async (

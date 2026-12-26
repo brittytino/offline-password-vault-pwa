@@ -2,10 +2,10 @@
   "name": "Secure Offline Vault",
   "short_name": "SecureVault",
   "description": "A secure, offline password and data vault that works without an internet connection",
-  "start_url": "/",
+  "start_url": "/unlock",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#3b82f6",
+  "background_color": "#F0F5FC",
+  "theme_color": "#F0F5FC",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -19,5 +19,6 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "id": "/"
 }

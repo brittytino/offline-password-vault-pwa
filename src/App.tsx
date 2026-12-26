@@ -1,24 +1,44 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { Shield, Database, Key, UserCircle } from 'lucide-react';
+import React, { Suspense, lazy } from 'react';
+import { BrowserRouter as Router, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import Navbar from './components/Navbar';
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import VaultManager from './pages/VaultManager';
-import Settings from './pages/Settings';
-import PasswordGenerator from './pages/PasswordGenerator';
-import SecurityAnalyzer from './pages/SecurityAnalyzer';
-import DataBackup from './pages/DataBackup';
-import EmergencyAccess from './pages/EmergencyAccess';
-import SecureNotes from './pages/SecureNotes';
+import OfflineAlert from './components/OfflineAlert';
+import ProtectedRoute from './components/ProtectedRoute';
+import ScrollManager from './components/ScrollManager';
+import { Loader } from './components/ui/kit';
 import { AuthProvider } from './contexts/AuthContext';
 import { CryptoProvider } from './contexts/CryptoContext';
 import { DataProvider } from './contexts/DataContext';
-import { ThemeProvider } from './contexts/ThemeContext';
 import { NotificationProvider } from './contexts/NotificationContext';
-import ProtectedRoute from './components/ProtectedRoute';
-import OfflineAlert from './components/OfflineAlert';
-import NotificationCenter from './components/NotificationCenter';
+import { ThemeProvider } from './contexts/ThemeContext';
+
+const Landing = lazy(() => import('./pages/Landing'));
+const Login = lazy(() => import('./pages/Login'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const VaultManager = lazy(() => import('./pages/VaultManager'));
+const SecureNotes = lazy(() => import('./pages/SecureNotes'));
+const PasswordGenerator = lazy(() => import('./pages/PasswordGenerator'));
+const SecurityAnalyzer = lazy(() => import('./pages/SecurityAnalyzer'));
+const DataBackup = lazy(() => import('./pages/DataBackup'));
+const EmergencyAccess = lazy(() => import('./pages/EmergencyAccess'));
+const Settings = lazy(() => import('./pages/Settings'));
+
+const PageLoader = () => <Loader label="Opening up…" className="min-h-[70vh] justify-center" />;
+
+/** Everything behind the lock shares this frame. */
+const AppLayout: React.FC = () => (
+  <ProtectedRoute>
+    <div className="lg:flex">
+      <Navbar />
+      <main className="min-w-0 flex-1 px-5 pb-28 pt-6 sm:px-8 lg:px-12 lg:pb-16 lg:pt-12">
+        <div className="mx-auto max-w-5xl">
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
+        </div>
+      </main>
+    </div>
+  </ProtectedRoute>
+);
 
 function App() {
   return (
@@ -28,85 +48,25 @@ function App() {
           <DataProvider>
             <ThemeProvider>
               <NotificationProvider>
-                <div className="min-h-screen bg-base-200 flex flex-col">
-                  <OfflineAlert />
-                  <NotificationCenter />
-                  <Navbar />
-                  <div className="flex-grow container mx-auto px-4 py-8">
-                    <Routes>
-                      <Route path="/" element={<Login />} />
-                      <Route 
-                        path="/dashboard" 
-                        element={
-                          <ProtectedRoute>
-                            <Dashboard />
-                          </ProtectedRoute>
-                        } 
-                      />
-                      <Route 
-                        path="/vault" 
-                        element={
-                          <ProtectedRoute>
-                            <VaultManager />
-                          </ProtectedRoute>
-                        } 
-                      />
-                      <Route 
-                        path="/password-generator" 
-                        element={
-                          <ProtectedRoute>
-                            <PasswordGenerator />
-                          </ProtectedRoute>
-                        } 
-                      />
-                      <Route 
-                        path="/security-analyzer" 
-                        element={
-                          <ProtectedRoute>
-                            <SecurityAnalyzer />
-                          </ProtectedRoute>
-                        } 
-                      />
-                      <Route 
-                        path="/data-backup" 
-                        element={
-                          <ProtectedRoute>
-                            <DataBackup />
-                          </ProtectedRoute>
-                        } 
-                      />
-                      <Route 
-                        path="/emergency-access" 
-                        element={
-                          <ProtectedRoute>
-                            <EmergencyAccess />
-                          </ProtectedRoute>
-                        } 
-                      />
-                      <Route 
-                        path="/secure-notes" 
-                        element={
-                          <ProtectedRoute>
-                            <SecureNotes />
-                          </ProtectedRoute>
-                        } 
-                      />
-                      <Route 
-                        path="/settings" 
-                        element={
-                          <ProtectedRoute>
-                            <Settings />
-                          </ProtectedRoute>
-                        } 
-                      />
-                    </Routes>
-                  </div>
-                  <footer className="footer footer-center p-4 bg-base-300 text-base-content">
-                    <div>
-                      <p>Secure Offline Vault - All data stored locally</p>
-                    </div>
-                  </footer>
-                </div>
+                <ScrollManager />
+                <OfflineAlert />
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
+                    <Route path="/" element={<Landing />} />
+                    <Route path="/unlock" element={<Login />} />
+                    <Route element={<AppLayout />}>
+                      <Route path="/dashboard" element={<Dashboard />} />
+                      <Route path="/vault" element={<VaultManager />} />
+                      <Route path="/secure-notes" element={<SecureNotes />} />
+                      <Route path="/password-generator" element={<PasswordGenerator />} />
+                      <Route path="/security-analyzer" element={<SecurityAnalyzer />} />
+                      <Route path="/data-backup" element={<DataBackup />} />
+                      <Route path="/emergency-access" element={<EmergencyAccess />} />
+                      <Route path="/settings" element={<Settings />} />
+                    </Route>
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </Suspense>
               </NotificationProvider>
             </ThemeProvider>
           </DataProvider>

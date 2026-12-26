@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { Shield, Users, AlertTriangle, Plus, Trash2, Save, X } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useNotification } from '../contexts/NotificationContext';
+import { usePageTitle } from '../hooks/usePageTitle';
 import useWeb3Forms from '@web3forms/react';
+import ConfirmModal from '../components/ui/ConfirmModal';
+import Modal from '../components/ui/Modal';
+import { Callout, EmptyState, PageHeader, PanelTitle, Spinner } from '../components/ui/kit';
 
 interface TrustedContact {
   id: string;
@@ -20,6 +24,7 @@ const EmergencyAccess: React.FC = () => {
     name: '',
     email: '',
   });
+  const [isSending, setIsSending] = useState(false);
   const { addNotification } = useNotification();
 
   const { submit } = useWeb3Forms({
@@ -28,7 +33,7 @@ const EmergencyAccess: React.FC = () => {
       from_name: 'Secure Vault',
       subject: 'Emergency Access Request',
     },
-    onSuccess: (message) => {
+    onSuccess: () => {
       addNotification({
         type: 'success',
         message: 'Emergency access request sent successfully',
@@ -75,6 +80,7 @@ const EmergencyAccess: React.FC = () => {
     };
 
     // Send emergency access request through Web3Forms
+    setIsSending(true);
     try {
       await submit({
         email: newContact.email,
@@ -105,12 +111,14 @@ Secure Vault Team
         message: 'Trusted contact added and notified successfully',
         duration: 3000,
       });
-    } catch (error) {
+    } catch {
       addNotification({
         type: 'error',
         message: 'Failed to send emergency access request',
         duration: 3000,
       });
+    } finally {
+      setIsSending(false);
     }
   };
 
@@ -127,189 +135,83 @@ Secure Vault Team
     });
   };
 
+  usePageTitle('Emergency access');
+
   return (
     <div className="fade-in">
-      <h1 className="text-3xl font-bold mb-6">Emergency Access</h1>
-      
-      <div className="card bg-base-100 shadow-xl mb-6">
-        <div className="card-body">
-          <h2 className="card-title flex items-center">
-            <Shield className="h-5 w-5 mr-2" />
-            Emergency Access Setup
-          </h2>
-          <div className="divider mt-0"></div>
-          
-          <p className="mb-4">
-            Emergency access allows trusted contacts to request access to your vault in case of an emergency.
-            You can set up trusted contacts who can request access, which you can approve or deny.
-          </p>
-          
-          <div className="alert alert-warning">
-            <AlertTriangle className="h-5 w-5" />
-            <span>
-              Only add people you fully trust. They will be able to request access to your vault in emergencies.
-            </span>
-          </div>
-          
-          <div className="mt-4">
-            <button 
-              className="btn btn-primary"
-              onClick={() => setShowAddModal(true)}
-            >
-              <Plus className="h-5 w-5 mr-2" />
-              Add Trusted Contact
-            </button>
-          </div>
-        </div>
-      </div>
-      
-      <div className="card bg-base-100 shadow-xl">
-        <div className="card-body">
-          <h2 className="card-title flex items-center">
-            <Users className="h-5 w-5 mr-2" />
-            Trusted Contacts
-          </h2>
-          <div className="divider mt-0"></div>
-          
-          {contacts.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="table table-zebra w-full">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Date Added</th>
-                    <th>Recovery Key</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {contacts.map(contact => (
-                    <tr key={contact.id}>
-                      <td>{contact.name}</td>
-                      <td>{contact.email}</td>
-                      <td>{new Date(contact.dateAdded).toLocaleDateString()}</td>
-                      <td>
-                        <span className="font-mono text-xs">{contact.recoveryKey}</span>
-                      </td>
-                      <td>
-                        <button 
-                          className="btn btn-sm btn-error"
-                          onClick={() => {
-                            setCurrentContact(contact);
-                            setShowDeleteModal(true);
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <Users className="h-16 w-16 mx-auto mb-4 opacity-30" />
-              <p className="text-base-content/70">No trusted contacts added yet</p>
-              <button 
-                className="btn btn-primary btn-sm mt-4"
-                onClick={() => setShowAddModal(true)}
-              >
-                Add Your First Contact
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-      
-      {/* Add Contact Modal */}
-      {showAddModal && (
-        <div className="modal modal-open">
-          <div className="modal-box">
-            <button
-              className="btn btn-sm btn-circle absolute right-2 top-2"
-              onClick={() => setShowAddModal(false)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="font-bold text-lg">Add Trusted Contact</h3>
-            <div className="py-4">
-              <div className="form-control mb-4">
-                <label className="label">
-                  <span className="label-text">Name</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="Enter contact name"
-                  className="input input-bordered w-full"
-                  value={newContact.name}
-                  onChange={(e) => setNewContact({...newContact, name: e.target.value})}
-                />
-              </div>
-              <div className="form-control mb-4">
-                <label className="label">
-                  <span className="label-text">Email</span>
-                </label>
-                <input
-                  type="email"
-                  placeholder="Enter contact email"
-                  className="input input-bordered w-full"
-                  value={newContact.email}
-                  onChange={(e) => setNewContact({...newContact, email: e.target.value})}
-                />
-              </div>
-              <div className="alert alert-info">
-                <span>
-                  A recovery key will be generated for this contact. They will need this key to request access.
+      <PageHeader title="Emergency access" lead="Name the people you'd want to be able to ask for access if something happened to you.">
+        <button type="button" className="btn btn-primary" onClick={() => setShowAddModal(true)}><Plus className="h-5 w-5" aria-hidden="true" /> Add contact</button>
+      </PageHeader>
+
+      <Callout tone="warning" className="mb-6">Only add people you fully trust.</Callout>
+
+      <section className="panel p-6">
+        <PanelTitle>Trusted contacts</PanelTitle>
+        {contacts.length > 0 ? (
+          <ul className="divide-y divide-base-300">
+            {contacts.map((contact) => (
+              <li key={contact.id} className="flex animate-enter items-start gap-4 py-4 sm:items-center">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary font-display text-lg font-bold text-secondary-content" aria-hidden="true">
+                  {contact.name.charAt(0).toUpperCase()}
                 </span>
-              </div>
+                <div className="grid min-w-0 flex-1 gap-1 sm:grid-cols-2 sm:items-center">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{contact.name}</p>
+                    <p className="truncate text-sm text-base-content/70">{contact.email}, added {new Date(contact.dateAdded).toLocaleDateString()}</p>
+                  </div>
+                  <p className="break-all font-mono text-sm"><span className="sr-only">Recovery key: </span>{contact.recoveryKey}</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-circle btn-ghost text-error"
+                  aria-label={`Remove ${contact.name}`}
+                  onClick={() => {
+                    setCurrentContact(contact);
+                    setShowDeleteModal(true);
+                  }}
+                >
+                  <Trash2 className="h-5 w-5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="Just you and Clem so far" action={<button type="button" className="btn btn-primary" onClick={() => setShowAddModal(true)}>Add your first contact</button>}>
+            Add someone you'd trust with your house keys.
+          </EmptyState>
+        )}
+      </section>
+
+      {showAddModal && (
+        <Modal
+          title="Add trusted contact"
+          onClose={() => setShowAddModal(false)}
+          busy={isSending}
+          actions={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowAddModal(false)} disabled={isSending}>Cancel</button>
+              <button type="submit" form="contact-form" className="btn btn-primary" disabled={isSending}>{isSending && <Spinner />} {isSending ? 'Sending…' : 'Add contact'}</button>
+            </>
+          }
+        >
+          <form id="contact-form" noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); handleAddContact(); }}>
+            <div>
+              <label htmlFor="contact-name" className="field-label">Name</label>
+              <input id="contact-name" type="text" autoComplete="off" className="field" value={newContact.name} onChange={(e) => setNewContact({ ...newContact, name: e.target.value })} />
             </div>
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowAddModal(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={handleAddContact}
-              >
-                <Save className="h-5 w-5 mr-2" />
-                Add Contact
-              </button>
+            <div>
+              <label htmlFor="contact-email" className="field-label">Email</label>
+              <input id="contact-email" type="email" autoComplete="off" className="field" value={newContact.email} onChange={(e) => setNewContact({ ...newContact, email: e.target.value })} />
             </div>
-          </div>
-        </div>
+            <Callout tone="info">A recovery key is generated for this contact and sent with their name and email through Web3Forms.</Callout>
+          </form>
+        </Modal>
       )}
-      
-      {/* Delete Confirmation Modal */}
+
       {showDeleteModal && (
-        <div className="modal modal-open">
-          <div className="modal-box">
-            <h3 className="font-bold text-lg">Remove Trusted Contact</h3>
-            <p className="py-4">
-              Are you sure you want to remove {currentContact?.name} from your trusted contacts?
-              They will no longer be able to request emergency access to your vault.
-            </p>
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowDeleteModal(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-error"
-                onClick={handleDeleteContact}
-              >
-                <Trash2 className="h-5 w-5 mr-2" />
-                Remove Contact
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal title="Remove this contact?" confirmLabel="Remove" onConfirm={handleDeleteContact} onClose={() => setShowDeleteModal(false)}>
+          {currentContact?.name} will no longer be able to request emergency access.
+        </ConfirmModal>
       )}
     </div>
   );

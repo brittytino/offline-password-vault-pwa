@@ -1,19 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Key, 
-  FileText, 
-  Plus, 
-  Search, 
-  Trash2, 
-  Edit, 
-  Eye, 
-  EyeOff,
-  AlertTriangle,
-  X,
-  Save,
-  Copy
-} from 'lucide-react';
+import { ChevronRight, Copy, Edit, Plus, Trash2 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
+import { useNotification } from '../contexts/NotificationContext';
+import { usePageTitle } from '../hooks/usePageTitle';
+import ConfirmModal from '../components/ui/ConfirmModal';
+import ItemIcon, { ITEM_LABELS } from '../components/ui/ItemIcon';
+import Modal from '../components/ui/Modal';
+import PasswordInput from '../components/ui/PasswordInput';
+import SearchField from '../components/ui/SearchField';
+import { Callout, EmptyState, Loader, PageHeader, Spinner } from '../components/ui/kit';
 
 type ItemType = 'password' | 'note' | 'card' | 'other';
 
@@ -25,13 +20,13 @@ interface FormData {
 
 const VaultManager: React.FC = () => {
   const { items, isLoading, error, createItem, updateItem, deleteItem, refreshItems } = useData();
+  const { addNotification } = useNotification();
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [currentItem, setCurrentItem] = useState<any>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState<FormData>({
     name: '',
     type: 'password',
@@ -65,7 +60,6 @@ const VaultManager: React.FC = () => {
         notes: '',
       },
     });
-    setShowPassword(false);
   };
 
   const handleAddItem = async () => {
@@ -122,512 +116,217 @@ const VaultManager: React.FC = () => {
       data: { ...item.data },
     });
     setIsEditing(false);
-    setShowPassword(false);
     setShowViewModal(true);
   };
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    // Could add a toast notification here
+    addNotification({ type: 'success', message: 'Copied to clipboard', duration: 2000 });
   };
+
+  usePageTitle('Vault');
+
+  const readOnly = showViewModal && !isEditing;
+  const setField = (key: string, value: string) => setFormData({ ...formData, data: { ...formData.data, [key]: value } });
+  const field = (key: string) => ({
+    value: formData.data[key] || '',
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setField(key, e.target.value),
+    disabled: readOnly,
+  });
+  const copyButton = (key: string, label: string) =>
+    readOnly && formData.data[key] ? (
+      <button type="button" className="btn btn-ghost btn-sm h-10 w-10 px-0" aria-label={`Copy ${label}`} onClick={() => copyToClipboard(formData.data[key])}>
+        <Copy className="h-5 w-5" />
+      </button>
+    ) : undefined;
+
+  const renderText = (key: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div>
+      <label htmlFor={`item-${key}`} className="field-label">{label}</label>
+      <div className="relative">
+        <input id={`item-${key}`} type="text" autoComplete="off" className="field" {...props} {...field(key)} />
+        <div className="absolute inset-y-0 right-1 flex items-center">{copyButton(key, label.toLowerCase())}</div>
+      </div>
+    </div>
+  );
+  const renderArea = (key: string, label: string) => (
+    <div>
+      <label htmlFor={`item-${key}`} className="field-label">{label}</label>
+      <textarea id={`item-${key}`} className="field min-h-32" {...field(key)} />
+    </div>
+  );
 
   const renderFormFields = () => {
     switch (formData.type) {
       case 'password':
         return (
           <>
-            <div className="form-control">
-              <label className="label">
-                <span className="label-text">Username/Email</span>
-              </label>
-              <input
-                type="text"
-                className="input input-bordered w-full"
-                value={formData.data.username || ''}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    data: { ...formData.data, username: e.target.value },
-                  })
-                }
-                disabled={!isEditing && showViewModal}
-              />
-            </div>
-            <div className="form-control">
-              <label className="label">
-                <span className="label-text">Password</span>
-              </label>
-              <div className="input-group">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  className="input input-bordered w-full"
-                  value={formData.data.password || ''}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      data: { ...formData.data, password: e.target.value },
-                    })
-                  }
-                  disabled={!isEditing && showViewModal}
-                />
-                <button
-                  type="button"
-                  className="btn btn-square"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-5 w-5" />
-                  ) : (
-                    <Eye className="h-5 w-5" />
-                  )}
-                </button>
-                {showViewModal && !isEditing && (
-                  <button
-                    type="button"
-                    className="btn btn-square"
-                    onClick={() => copyToClipboard(formData.data.password || '')}
-                  >
-                    <Copy className="h-5 w-5" />
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="form-control">
-              <label className="label">
-                <span className="label-text">Website URL</span>
-              </label>
-              <input
-                type="text"
-                className="input input-bordered w-full"
-                value={formData.data.url || ''}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    data: { ...formData.data, url: e.target.value },
-                  })
-                }
-                disabled={!isEditing && showViewModal}
-              />
-            </div>
+            {renderText('username', 'Username or email')}
+            <PasswordInput label="Password" extra={copyButton('password', 'password')} {...field('password')} />
+            {renderText('url', 'Website')}
           </>
         );
       case 'note':
-        return (
-          <div className="form-control">
-            <label className="label">
-              <span className="label-text">Note Content</span>
-            </label>
-            <textarea
-              className="textarea textarea-bordered h-24"
-              value={formData.data.notes || ''}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  data: { ...formData.data, notes: e.target.value },
-                })
-              }
-              disabled={!isEditing && showViewModal}
-            ></textarea>
-          </div>
-        );
+        // Notes written on the Notes page keep their text under `content`.
+        return renderArea('content' in formData.data ? 'content' : 'notes', 'Note');
       case 'card':
         return (
           <>
-            <div className="form-control">
-              <label className="label">
-                <span className="label-text">Card Number</span>
-              </label>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                className="input input-bordered w-full"
-                value={formData.data.cardNumber || ''}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    data: { ...formData.data, cardNumber: e.target.value },
-                  })
-                }
-                disabled={!isEditing && showViewModal}
-              />
-            </div>
+            <PasswordInput label="Card number" inputMode="numeric" extra={copyButton('cardNumber', 'card number')} {...field('cardNumber')} />
             <div className="grid grid-cols-2 gap-4">
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text">Expiry Date</span>
-                </label>
-                <input
-                  type="text"
-                  className="input input-bordered w-full"
-                  placeholder="MM/YY"
-                  value={formData.data.expiryDate || ''}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      data: { ...formData.data, expiryDate: e.target.value },
-                    })
-                  }
-                  disabled={!isEditing && showViewModal}
-                />
-              </div>
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text">CVV</span>
-                </label>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  className="input input-bordered w-full"
-                  value={formData.data.cvv || ''}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      data: { ...formData.data, cvv: e.target.value },
-                    })
-                  }
-                  disabled={!isEditing && showViewModal}
-                />
-              </div>
+              {renderText('expiryDate', 'Expiry date', { placeholder: 'MM/YY' })}
+              <PasswordInput label="CVV" inputMode="numeric" {...field('cvv')} />
             </div>
-            <div className="form-control">
-              <label className="label">
-                <span className="label-text">Cardholder Name</span>
-              </label>
-              <input
-                type="text"
-                className="input input-bordered w-full"
-                value={formData.data.cardholderName || ''}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    data: { ...formData.data, cardholderName: e.target.value },
-                  })
-                }
-                disabled={!isEditing && showViewModal}
-              />
-            </div>
+            {renderText('cardholderName', 'Cardholder name')}
           </>
         );
       default:
-        return (
-          <div className="form-control">
-            <label className="label">
-              <span className="label-text">Content</span>
-            </label>
-            <textarea
-              className="textarea textarea-bordered h-24"
-              value={formData.data.content || ''}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  data: { ...formData.data, content: e.target.value },
-                })
-              }
-              disabled={!isEditing && showViewModal}
-            ></textarea>
-          </div>
-        );
+        return renderArea('content', 'Content');
     }
+  };
+
+  const renderIdentity = (onTypeChange: (type: ItemType) => void) => (
+    <>
+      <div>
+        <label htmlFor="item-name" className="field-label">Name</label>
+        <input
+          id="item-name"
+          type="text"
+          className="field"
+          placeholder="e.g. Email"
+          autoComplete="off"
+          required
+          value={formData.name}
+          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          disabled={readOnly}
+        />
+      </div>
+      <div>
+        <label htmlFor="item-type" className="field-label">Type</label>
+        <select id="item-type" className="field" value={formData.type} onChange={(e) => onTypeChange(e.target.value as ItemType)} disabled={readOnly}>
+          {Object.entries(ITEM_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </div>
+    </>
+  );
+
+  const blankData = (type: ItemType): Record<string, string> => {
+    if (type === 'password') return { username: '', password: '', url: '', notes: '' };
+    if (type === 'note') return { notes: '' };
+    if (type === 'card') return { cardNumber: '', expiryDate: '', cvv: '', cardholderName: '' };
+    return { content: '' };
+  };
+
+  const openAddModal = () => {
+    resetForm();
+    setShowAddModal(true);
   };
 
   return (
     <div className="fade-in">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
-        <h1 className="text-3xl font-bold mb-4 md:mb-0">Vault Manager</h1>
-        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-          <div className="form-control flex-grow">
-            <div className="input-group">
-              <input
-                type="text"
-                placeholder="Search vault..."
-                className="input input-bordered w-full"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-              <button className="btn btn-square">
-                <Search className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              resetForm();
-              setShowAddModal(true);
-            }}
-          >
-            <Plus className="h-5 w-5 mr-2" />
-            Add Item
-          </button>
-        </div>
+      <PageHeader title="Vault" lead="Passwords, cards, notes and anything else worth guarding.">
+        <SearchField label="Search vault" value={searchTerm} onChange={setSearchTerm} />
+        <button type="button" className="btn btn-primary" onClick={openAddModal}>
+          <Plus className="h-5 w-5" aria-hidden="true" /> Add item
+        </button>
+      </PageHeader>
+
+      {error && <Callout tone="error" className="mb-6">{error}</Callout>}
+
+      <div className="panel">
+        {isLoading && items.length === 0 ? (
+          <Loader label="Unlocking your items…" />
+        ) : filteredItems.length > 0 ? (
+          <ul className="stagger divide-y divide-base-300">
+            {filteredItems.map((item, i) => (
+              <li key={item.id} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
+                <button
+                  type="button"
+                  className="row-link group flex w-full items-center gap-4 px-5 py-4 text-left"
+                  onClick={() => openViewModal(item)}
+                >
+                  <ItemIcon type={item.type} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{item.name}</span>
+                    <span className="block truncate text-sm text-base-content/70">
+                      {(item.type === 'password' && item.data?.username) || (ITEM_LABELS[item.type] ?? item.type)}
+                    </span>
+                  </span>
+                  <time className="hidden text-sm text-base-content/70 sm:block">{new Date(item.updatedAt).toLocaleDateString()}</time>
+                  <ChevronRight className="h-4 w-4 text-base-content/50 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : searchTerm ? (
+          <EmptyState title="Nothing by that name" mood="worried" action={<button type="button" className="btn-quiet" onClick={() => setSearchTerm('')}>Clear search</button>}>
+            Clem looked everywhere. No item matches “{searchTerm}”.
+          </EmptyState>
+        ) : (
+          <EmptyState title="Feed Clem a secret" action={<button type="button" className="btn btn-primary" onClick={openAddModal}>Add your first item</button>}>
+            Your vault is empty. Start with the password you'd least like to lose.
+          </EmptyState>
+        )}
       </div>
 
-      {error && (
-        <div className="alert alert-error mb-6">
-          <AlertTriangle className="h-5 w-5" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {isLoading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-        </div>
-      ) : filteredItems.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="table table-zebra w-full">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Last Updated</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredItems.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.name}</td>
-                  <td>
-                    <div className="badge badge-outline">
-                      {item.type === 'password' && (
-                        <Key className="h-4 w-4 mr-1" />
-                      )}
-                      {item.type === 'note' && (
-                        <FileText className="h-4 w-4 mr-1" />
-                      )}
-                      {item.type}
-                    </div>
-                  </td>
-                  <td>{new Date(item.updatedAt).toLocaleDateString()}</td>
-                  <td>
-                    <div className="flex gap-2">
-                      <button
-                        className="btn btn-sm btn-ghost"
-                        onClick={() => openViewModal(item)}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="card bg-base-100 shadow-xl">
-          <div className="card-body items-center text-center">
-            <h2 className="card-title">No items found</h2>
-            <p>
-              {searchTerm
-                ? 'No items match your search criteria'
-                : 'Your vault is empty. Add your first item to get started.'}
-            </p>
-            <div className="card-actions mt-4">
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  resetForm();
-                  setShowAddModal(true);
-                }}
-              >
-                <Plus className="h-5 w-5 mr-2" />
-                Add Item
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Add Item Modal */}
       {showAddModal && (
-        <div className="modal modal-open">
-          <div className="modal-box">
-            <button
-              className="btn btn-sm btn-circle absolute right-2 top-2"
-              onClick={() => setShowAddModal(false)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="font-bold text-lg mb-4">Add New Item</h3>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Item Name</span>
-              </label>
-              <input
-                type="text"
-                placeholder="Enter item name"
-                className="input input-bordered w-full"
-                value={formData.name}
-                onChange={(e) =>
-                  setFormData({ ...formData, name: e.target.value })
-                }
-              />
-            </div>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Item Type</span>
-              </label>
-              <select
-                className="select select-bordered w-full"
-                value={formData.type}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    type: e.target.value as ItemType,
-                    data:
-                      e.target.value === 'password'
-                        ? { username: '', password: '', url: '', notes: '' }
-                        : e.target.value === 'note'
-                        ? { notes: '' }
-                        : e.target.value === 'card'
-                        ? {
-                            cardNumber: '',
-                            expiryDate: '',
-                            cvv: '',
-                            cardholderName: '',
-                          }
-                        : { content: '' },
-                  })
-                }
-              >
-                <option value="password">Password</option>
-                <option value="note">Secure Note</option>
-                <option value="card">Payment Card</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
+        <Modal
+          title="Add item"
+          onClose={() => setShowAddModal(false)}
+          busy={isLoading}
+          actions={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowAddModal(false)} disabled={isLoading}>Cancel</button>
+              <button type="submit" form="item-form" className="btn btn-primary" disabled={isLoading || !formData.name.trim()}>
+                {isLoading && <Spinner />} Save item
+              </button>
+            </>
+          }
+        >
+          <form id="item-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); handleAddItem(); }}>
+            {renderIdentity((type) => setFormData({ ...formData, type, data: blankData(type) }))}
             {renderFormFields()}
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowAddModal(false)}
-              >
-                Cancel
-              </button>
-              <button className="btn btn-primary" onClick={handleAddItem}>
-                <Save className="h-5 w-5 mr-2" />
-                Save Item
-              </button>
-            </div>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
-      {/* View/Edit Item Modal */}
       {showViewModal && (
-        <div className="modal modal-open">
-          <div className="modal-box">
-            <button
-              className="btn btn-sm btn-circle absolute right-2 top-2"
-              onClick={() => setShowViewModal(false)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="font-bold text-lg mb-4">
-              {isEditing ? 'Edit Item' : 'View Item'}
-            </h3>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Item Name</span>
-              </label>
-              <input
-                type="text"
-                className="input input-bordered w-full"
-                value={formData.name}
-                onChange={(e) =>
-                  setFormData({ ...formData, name: e.target.value })
-                }
-                disabled={!isEditing}
-              />
-            </div>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Item Type</span>
-              </label>
-              <select
-                className="select select-bordered w-full"
-                value={formData.type}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    type: e.target.value as ItemType,
-                  })
-                }
-                disabled={!isEditing}
-              >
-                <option value="password">Password</option>
-                <option value="note">Secure Note</option>
-                <option value="card">Payment Card</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
+        <Modal
+          title={isEditing ? 'Edit item' : formData.name}
+          onClose={() => setShowViewModal(false)}
+          busy={isLoading}
+          actions={
+            isEditing ? (
+              <>
+                <button type="button" className="btn btn-ghost" onClick={() => setIsEditing(false)} disabled={isLoading}>Cancel</button>
+                <button type="submit" form="item-form" className="btn btn-primary" disabled={isLoading || !formData.name.trim()}>
+                  {isLoading && <Spinner />} Save changes
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn btn-ghost text-error" onClick={() => setShowDeleteModal(true)}>
+                  <Trash2 className="h-5 w-5" aria-hidden="true" /> Delete
+                </button>
+                {/* Keyed: a reused DOM node would turn into the submit button mid-click. */}
+                <button key="edit" type="button" className="btn btn-primary" onClick={() => setIsEditing(true)}>
+                  <Edit className="h-5 w-5" aria-hidden="true" /> Edit
+                </button>
+              </>
+            )
+          }
+        >
+          <form id="item-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (isEditing) handleUpdateItem(); }}>
+            {renderIdentity((type) => setFormData({ ...formData, type }))}
             {renderFormFields()}
-            <div className="modal-action">
-              {isEditing ? (
-                <>
-                  <button
-                    className="btn btn-ghost"
-                    onClick={() => setIsEditing(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    onClick={handleUpdateItem}
-                  >
-                    <Save className="h-5 w-5 mr-2" />
-                    Save Changes
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    className="btn btn-error"
-                    onClick={() => setShowDeleteModal(true)}
-                  >
-                    <Trash2 className="h-5 w-5 mr-2" />
-                    Delete
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => setIsEditing(true)}
-                  >
-                    <Edit className="h-5 w-5 mr-2" />
-                    Edit
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
-      {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="modal modal-open">
-          <div className="modal-box">
-            <h3 className="font-bold text-lg">Confirm Deletion</h3>
-            <p className="py-4">
-              Are you sure you want to delete "{currentItem?.name}"? This action
-              cannot be undone.
-            </p>
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowDeleteModal(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-error"
-                onClick={handleDeleteItem}
-              >
-                <Trash2 className="h-5 w-5 mr-2" />
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal title="Delete this item?" confirmLabel="Delete" busy={isLoading} onConfirm={handleDeleteItem} onClose={() => setShowDeleteModal(false)}>
+          “{currentItem?.name}” will be gone for good. This can't be undone.
+        </ConfirmModal>
       )}
     </div>
   );

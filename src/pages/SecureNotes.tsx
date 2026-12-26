@@ -1,25 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  FileText, 
-  Plus, 
-  Search, 
-  Trash2, 
-  Edit, 
-  Save, 
-  X,
-  AlertTriangle,
-  Clock,
-  Tag,
-  Lock
-} from 'lucide-react';
+import { Edit, Plus, Trash2, X } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useNotification } from '../contexts/NotificationContext';
+import { usePageTitle } from '../hooks/usePageTitle';
+import ConfirmModal from '../components/ui/ConfirmModal';
+import Modal from '../components/ui/Modal';
+import SearchField from '../components/ui/SearchField';
+import { Callout, EmptyState, Loader, PageHeader, Spinner } from '../components/ui/kit';
 
 interface NoteFormData {
   title: string;
   content: string;
   tags: string[];
 }
+
+// Notes added from the Vault page keep their text under `notes`.
+const noteText = (data: { content?: string; notes?: string }) => data.content ?? data.notes ?? '';
 
 const SecureNotes: React.FC = () => {
   const { items, isLoading, error, createItem, updateItem, deleteItem, refreshItems } = useData();
@@ -48,7 +44,7 @@ const SecureNotes: React.FC = () => {
   const filteredNotes = notes.filter(
     (note) =>
       note.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      note.data.content?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      noteText(note.data).toLowerCase().includes(searchTerm.toLowerCase()) ||
       note.data.tags?.some((tag: string) => tag.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
@@ -143,7 +139,7 @@ const SecureNotes: React.FC = () => {
     setCurrentNote(note);
     setFormData({
       title: note.name,
-      content: note.data.content || '',
+      content: noteText(note.data),
       tags: note.data.tags || [],
     });
     setIsEditing(false);
@@ -174,381 +170,164 @@ const SecureNotes: React.FC = () => {
     return new Date(timestamp).toLocaleString();
   };
 
+  usePageTitle('Notes');
+
+  const readOnly = showViewModal && !isEditing;
+
+  const openAddModal = () => {
+    resetForm();
+    setShowAddModal(true);
+  };
+
+  const renderForm = (onSubmit: () => void) => (
+    <form id="note-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
+      <div>
+        <label htmlFor="note-title" className="field-label">Title</label>
+        <input id="note-title" type="text" autoComplete="off" className="field" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} disabled={readOnly} />
+      </div>
+      <div>
+        <label htmlFor="note-content" className="field-label">Note</label>
+        <textarea id="note-content" className="field min-h-52 leading-relaxed" value={formData.content} onChange={(e) => setFormData({ ...formData, content: e.target.value })} disabled={readOnly} />
+      </div>
+      {!readOnly && (
+        <div>
+          <label htmlFor="note-tags" className="field-label">Tags</label>
+          <div className="flex gap-2">
+            <input
+              id="note-tags"
+              type="text"
+              autoComplete="off"
+              placeholder="Type a tag, then Enter"
+              className="field"
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addTag();
+                }
+              }}
+            />
+            <button type="button" className="btn-quiet" onClick={addTag} aria-label="Add tag"><Plus className="h-5 w-5" /></button>
+          </div>
+        </div>
+      )}
+      {formData.tags.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Tags">
+          {formData.tags.map((tag) => (
+            <li key={tag} className="flex animate-enter items-center gap-1 rounded-lg bg-secondary/25 px-2.5 py-1 text-sm font-medium">
+              {tag}
+              {!readOnly && (
+                <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`} className="-mr-1 rounded p-1 hover:bg-secondary/40">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {readOnly && currentNote && (
+        <p className="hint">Created {formatDate(currentNote.createdAt)}. Last updated {formatDate(currentNote.updatedAt)}.</p>
+      )}
+    </form>
+  );
+
   return (
     <div className="fade-in">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
-        <h1 className="text-3xl font-bold mb-4 md:mb-0">Secure Notes</h1>
-        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-          <div className="form-control flex-grow">
-            <div className="input-group">
-              <input
-                type="text"
-                placeholder="Search notes..."
-                className="input input-bordered w-full"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-              <button className="btn btn-square">
-                <Search className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              resetForm();
-              setShowAddModal(true);
-            }}
-          >
-            <Plus className="h-5 w-5 mr-2" />
-            New Note
-          </button>
-        </div>
-      </div>
+      <PageHeader title="Notes" lead="For the things that don't fit in a password field.">
+        <SearchField label="Search notes" value={searchTerm} onChange={setSearchTerm} />
+        <button type="button" className="btn btn-primary" onClick={openAddModal}>
+          <Plus className="h-5 w-5" aria-hidden="true" /> New note
+        </button>
+      </PageHeader>
 
-      {error && (
-        <div className="alert alert-error mb-6">
-          <AlertTriangle className="h-5 w-5" />
-          <span>{error}</span>
-        </div>
-      )}
+      {error && <Callout tone="error" className="mb-6">{error}</Callout>}
 
-      {isLoading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-        </div>
+      {isLoading && items.length === 0 ? (
+        <Loader label="Unlocking your notes…" />
       ) : filteredNotes.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredNotes.map((note) => (
-            <div 
-              key={note.id} 
-              className="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow cursor-pointer"
-              onClick={() => openViewModal(note)}
-            >
-              <div className="card-body">
-                <h2 className="card-title">{note.name}</h2>
-                <p className="line-clamp-3 text-base-content/70">
-                  {note.data.content || 'No content'}
-                </p>
-                
-                {note.data.tags && note.data.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-2">
-                    {note.data.tags.map((tag: string, index: number) => (
-                      <div key={index} className="badge badge-outline">
-                        {tag}
-                      </div>
+        <ul className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {filteredNotes.map((note, i) => (
+            <li key={note.id} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
+              <button
+                type="button"
+                className="panel flex h-full w-full flex-col items-start p-5 text-left transition duration-200 ease-out hover:-translate-y-1 hover:shadow-lift"
+                onClick={() => openViewModal(note)}
+              >
+                <h2 className="text-lg font-bold">{note.name}</h2>
+                <p className="mt-1.5 line-clamp-3 text-base-content/75">{noteText(note.data) || 'No content'}</p>
+                {note.data.tags?.length > 0 && (
+                  <span className="mt-3 flex flex-wrap gap-1.5">
+                    {note.data.tags.map((tag: string) => (
+                      <span key={tag} className="rounded-md bg-secondary/25 px-2 py-0.5 text-sm font-medium">{tag}</span>
                     ))}
-                  </div>
+                  </span>
                 )}
-                
-                <div className="flex justify-between items-center mt-4 text-xs text-base-content/50">
-                  <div className="flex items-center">
-                    <Clock className="h-3 w-3 mr-1" />
-                    <span>{formatDate(note.updatedAt)}</span>
-                  </div>
-                  <div className="flex items-center">
-                    <Lock className="h-3 w-3 mr-1" />
-                    <span>Encrypted</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+                <time className="mt-auto pt-4 text-sm text-base-content/65">{formatDate(note.updatedAt)}</time>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <div className="card bg-base-100 shadow-xl">
-          <div className="card-body items-center text-center">
-            <FileText className="h-16 w-16 mb-4 opacity-30" />
-            <h2 className="card-title">No notes found</h2>
-            <p>
-              {searchTerm
-                ? 'No notes match your search criteria'
-                : 'Your secure notes vault is empty. Create your first note to get started.'}
-            </p>
-            <div className="card-actions mt-4">
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  resetForm();
-                  setShowAddModal(true);
-                }}
-              >
-                <Plus className="h-5 w-5 mr-2" />
-                Create Note
-              </button>
-            </div>
-          </div>
+        <div className="panel">
+          {searchTerm ? (
+            <EmptyState title="No note says that" mood="worried" action={<button type="button" className="btn-quiet" onClick={() => setSearchTerm('')}>Clear search</button>}>
+              Clem checked titles, text and tags for “{searchTerm}”.
+            </EmptyState>
+          ) : (
+            <EmptyState title="Go on, whisper it" action={<button type="button" className="btn btn-primary" onClick={openAddModal}>Write your first note</button>}>
+              Recovery codes, the alarm PIN, the good hiding spot. Clem won't repeat it.
+            </EmptyState>
+          )}
         </div>
       )}
 
-      {/* Add Note Modal */}
       {showAddModal && (
-        <div className="modal modal-open">
-          <div className="modal-box max-w-3xl">
-            <button
-              className="btn btn-sm btn-circle absolute right-2 top-2"
-              onClick={() => setShowAddModal(false)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="font-bold text-lg mb-4">Create New Note</h3>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Title</span>
-              </label>
-              <input
-                type="text"
-                placeholder="Enter note title"
-                className="input input-bordered w-full"
-                value={formData.title}
-                onChange={(e) =>
-                  setFormData({ ...formData, title: e.target.value })
-                }
-              />
-            </div>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Content</span>
-              </label>
-              <textarea
-                placeholder="Enter your secure note content here..."
-                className="textarea textarea-bordered h-48"
-                value={formData.content}
-                onChange={(e) =>
-                  setFormData({ ...formData, content: e.target.value })
-                }
-              ></textarea>
-            </div>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Tags</span>
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Add tags"
-                  className="input input-bordered w-full"
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addTag();
-                    }
-                  }}
-                />
-                <button
-                  className="btn"
-                  onClick={addTag}
-                >
-                  <Plus className="h-5 w-5" />
-                </button>
-              </div>
-              {formData.tags.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {formData.tags.map((tag, index) => (
-                    <div key={index} className="badge badge-primary gap-1">
-                      {tag}
-                      <button
-                        onClick={() => removeTag(tag)}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowAddModal(false)}
-              >
-                Cancel
-              </button>
-              <button className="btn btn-primary" onClick={handleAddNote}>
-                <Save className="h-5 w-5 mr-2" />
-                Save Note
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modal
+          wide
+          title="New note"
+          onClose={() => setShowAddModal(false)}
+          busy={isLoading}
+          actions={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowAddModal(false)} disabled={isLoading}>Cancel</button>
+              <button type="submit" form="note-form" className="btn btn-primary" disabled={isLoading}>{isLoading && <Spinner />} Save note</button>
+            </>
+          }
+        >
+          {renderForm(handleAddNote)}
+        </Modal>
       )}
 
-      {/* View/Edit Note Modal */}
       {showViewModal && (
-        <div className="modal modal-open">
-          <div className="modal-box max-w-3xl">
-            <button
-              className="btn btn-sm btn-circle absolute right-2 top-2"
-              onClick={() => setShowViewModal(false)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="font-bold text-lg mb-4">
-              {isEditing ? 'Edit Note' : 'View Note'}
-            </h3>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Title</span>
-              </label>
-              <input
-                type="text"
-                className="input input-bordered w-full"
-                value={formData.title}
-                onChange={(e) =>
-                  setFormData({ ...formData, title: e.target.value })
-                }
-                disabled={!isEditing}
-              />
-            </div>
-            <div className="form-control mb-4">
-              <label className="label">
-                <span className="label-text">Content</span>
-              </label>
-              <textarea
-                className="textarea textarea-bordered h-48"
-                value={formData.content}
-                onChange={(e) =>
-                  setFormData({ ...formData, content: e.target.value })
-                }
-                disabled={!isEditing}
-              ></textarea>
-            </div>
-            {isEditing ? (
-              <div className="form-control mb-4">
-                <label className="label">
-                  <span className="label-text">Tags</span>
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Add tags"
-                    className="input input-bordered w-full"
-                    value={tagInput}
-                    onChange={(e) => setTagInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addTag();
-                      }
-                    }}
-                  />
-                  <button
-                    className="btn"
-                    onClick={addTag}
-                  >
-                    <Plus className="h-5 w-5" />
-                  </button>
-                </div>
-                {formData.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {formData.tags.map((tag, index) => (
-                      <div key={index} className="badge badge-primary gap-1">
-                        {tag}
-                        <button
-                          onClick={() => removeTag(tag)}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+        <Modal
+          wide
+          title={isEditing ? 'Edit note' : formData.title}
+          onClose={() => setShowViewModal(false)}
+          busy={isLoading}
+          actions={
+            isEditing ? (
+              <>
+                <button type="button" className="btn btn-ghost" onClick={() => setIsEditing(false)} disabled={isLoading}>Cancel</button>
+                <button type="submit" form="note-form" className="btn btn-primary" disabled={isLoading}>{isLoading && <Spinner />} Save changes</button>
+              </>
             ) : (
-              formData.tags.length > 0 && (
-                <div className="mb-4">
-                  <label className="label">
-                    <span className="label-text">Tags</span>
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {formData.tags.map((tag, index) => (
-                      <div key={index} className="badge badge-outline">
-                        <Tag className="h-3 w-3 mr-1" />
-                        {tag}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            )}
-            
-            {!isEditing && currentNote && (
-              <div className="flex justify-between text-xs text-base-content/50 mb-4">
-                <div>
-                  <p>Created: {formatDate(currentNote.createdAt)}</p>
-                  <p>Last updated: {formatDate(currentNote.updatedAt)}</p>
-                </div>
-              </div>
-            )}
-            
-            <div className="modal-action">
-              {isEditing ? (
-                <>
-                  <button
-                    className="btn btn-ghost"
-                    onClick={() => setIsEditing(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    onClick={handleUpdateNote}
-                  >
-                    <Save className="h-5 w-5 mr-2" />
-                    Save Changes
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    className="btn btn-error"
-                    onClick={() => setShowDeleteModal(true)}
-                  >
-                    <Trash2 className="h-5 w-5 mr-2" />
-                    Delete
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => setIsEditing(true)}
-                  >
-                    <Edit className="h-5 w-5 mr-2" />
-                    Edit
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+              <>
+                <button type="button" className="btn btn-ghost text-error" onClick={() => setShowDeleteModal(true)}><Trash2 className="h-5 w-5" aria-hidden="true" /> Delete</button>
+                {/* Keyed: a reused DOM node would turn into the submit button mid-click. */}
+                <button key="edit" type="button" className="btn btn-primary" onClick={() => setIsEditing(true)}><Edit className="h-5 w-5" aria-hidden="true" /> Edit</button>
+              </>
+            )
+          }
+        >
+          {renderForm(() => { if (isEditing) handleUpdateNote(); })}
+        </Modal>
       )}
 
-      {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="modal modal-open">
-          <div className="modal-box">
-            <h3 className="font-bold text-lg">Confirm Deletion</h3>
-            <p className="py-4">
-              Are you sure you want to delete "{currentNote?.name}"? This action
-              cannot be undone.
-            </p>
-            <div className="modal-action">
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowDeleteModal(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-error"
-                onClick={handleDeleteNote}
-              >
-                <Trash2 className="h-5 w-5 mr-2" />
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal title="Delete this note?" confirmLabel="Delete" busy={isLoading} onConfirm={handleDeleteNote} onClose={() => setShowDeleteModal(false)}>
+          “{currentNote?.name}” will be gone for good. This can't be undone.
+        </ConfirmModal>
       )}
     </div>
   );
