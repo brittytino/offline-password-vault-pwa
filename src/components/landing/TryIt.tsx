@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { decryptData, encryptData, generateEncryptionKey } from '../../utils/crypto';
 import Aos from '../Aos';
 import Clem, { type ClemMood } from '../brand/Clem';
-import { pose, useStage } from './stage';
+import { pose, useStage } from './stageContext';
 
 type Phase = 'idle' | 'eating' | 'sealed' | 'returned' | 'failed';
 

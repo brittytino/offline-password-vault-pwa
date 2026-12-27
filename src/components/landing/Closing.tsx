@@ -6,7 +6,7 @@ import Aos from '../Aos';
 import Clem from '../brand/Clem';
 import Logo from '../brand/Logo';
 import { VaultButton } from './LandingNav';
-import { pose, useStage } from './stage';
+import { pose, useStage } from './stageContext';
 
 const Count: React.FC<{ to: number }> = ({ to }) => {
   const ref = useRef<HTMLSpanElement>(null);

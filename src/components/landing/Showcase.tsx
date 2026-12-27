@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { m, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import Aos from '../Aos';
-import { pose } from './stage';
+import { pose } from './stageContext';
 
 const VIEWS = [
   { id: 'dashboard', label: 'Everything at a glance', note: 'What you have, how healthy it is, and what to do next.' },

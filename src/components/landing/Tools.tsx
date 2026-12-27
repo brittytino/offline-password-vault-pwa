@@ -6,7 +6,7 @@ import ScoreRing from '../ui/ScoreRing';
 import StrengthMeter from '../ui/StrengthMeter';
 import Aos, { type AosEffect } from '../Aos';
 import { Spot } from '../ui/kit';
-import { pose } from './stage';
+import { pose } from './stageContext';
 
 const Tool: React.FC<{ title: string; text: string; className?: string; effect?: AosEffect; order?: number; children: React.ReactNode }> = ({ title, text, className = '', effect = 'up', order, children }) => (
   <Aos effect={effect} order={order} className={className}>

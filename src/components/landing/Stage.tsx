@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClemMood, ClemScene, Pose } from '../brand/clemScene';
-import { StageContext, type StageApi } from './stage';
+import { StageContext, type StageApi } from './stageContext';
 
 interface Mark {
   start: number;

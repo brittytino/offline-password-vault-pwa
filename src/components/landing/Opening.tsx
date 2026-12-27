@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { type MotionValue, m, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import Clem from '../brand/Clem';
 import { VaultButton } from './LandingNav';
-import { pose, useStage } from './stage';
+import { pose, useStage } from './stageContext';
 
 /** Split into words that rise one by one. Screen readers get the plain sentence. */
 const Words: React.FC<{ text: string; from?: number }> = ({ text, from = 0 }) => (

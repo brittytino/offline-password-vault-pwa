@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { m, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
 import Clem, { type ClemMood } from '../brand/Clem';
-import { pose, useStage } from './stage';
+import { pose, useStage } from './stageContext';
 
 const STEPS: { title: string; text: string; mood: ClemMood }[] = [
   {

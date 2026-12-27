@@ -1,6 +1,16 @@
 # Secure Vault
 
-Offline-first secure vault progressive web app. Vite, React and TypeScript.
+A password vault that lives in your browser. It works offline, needs no account and has no server: everything is encrypted on your device before it is stored.
+
+![The vault dashboard](public/shots/dashboard-dark.webp)
+
+- **Vault** for your saved items, with a password generator
+- **Recovery phrase**: 12 words that let you set a new master password
+- **Emergency contacts**, each with their own 12 words
+- **Encrypted backups** you can export and restore
+- **Installable** as an app, and usable without a connection
+
+> **Not independently audited.** It uses the browser's own Web Crypto API, but nobody outside the project has reviewed the design or the code. Keep a second copy of anything you cannot afford to lose. To report a weakness, see [SECURITY.md](SECURITY.md).
 
 ## Tech stack
 
@@ -35,7 +45,7 @@ npm run lint
 
 ## How the vault is locked
 
-One random key encrypts every item. It is stored only in encrypted form, twice: once locked by the master password and once by the recovery phrase (12 BIP39 words). Resetting a forgotten password uses the phrase to open the key, then locks it with the new password. Losing both means the vault can't be opened. See `src/utils/keyring.ts`.
+One random AES-256-GCM key encrypts every item. The key that locks it is derived from your password with PBKDF2-SHA-256 (600,000 rounds). It is stored only in encrypted form, twice: once locked by the master password and once by the recovery phrase (12 BIP39 words). Resetting a forgotten password uses the phrase to open the key, then locks it with the new password. Losing both means the vault can't be opened. See `src/utils/keyring.ts`.
 
 Emergency contacts each get their own 12 words, which open the vault on this device or an exported emergency file anywhere else. There is no server, so there is no waiting period. See `src/utils/emergency.ts`.
 
@@ -43,4 +53,4 @@ The app uses client-side routing, so the host must serve `index.html` for unknow
 
 ## License
 
-Private repository. All rights reserved.
+[MIT](LICENSE)
