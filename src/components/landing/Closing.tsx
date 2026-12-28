@@ -183,6 +183,6 @@ export const Footer: React.FC = () => (
         </nav>
       ))}
     </div>
-    <p className="wrap border-t border-night-line py-6 text-sm text-haze">© {new Date().getFullYear()} SecureVault. All rights reserved.</p>
+    <p className="wrap border-t border-night-line py-6 text-sm text-haze">© {new Date().getFullYear()} SecureVault. Made by <a href="https://tinobritty.in" className="underline underline-offset-4 hover:text-moon">Tino Britty</a>.</p>
   </footer>
 );
